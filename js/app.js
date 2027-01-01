@@ -4,11 +4,14 @@ import { $, app, h, icon, isApple, isPhone, clock, size, weekday, longDate, time
 import { openPlayer } from './player.js';
 import { editTexts } from './texts.js';
 import * as box from './box.js';
+import { fetchMissing, isWorking, startCloud, touched } from './cloud.js';
+import { device } from './sync.js';
 import './menu.js';
 
 const view = $('view');
 let clips = [];          // 삭제되지 않은 영상
 let titles = new Map();  // 날짜 → 제목
+let local = new Set();   // 이 기기에 사본이 있는 영상 id
 let busy = false;
 const thumbs = new Map();   // 영상 id → 썸네일 주소
 let fileUrls = new Map();   // 지금 보는 날짜의 영상 주소
@@ -16,7 +19,8 @@ let fileUrls = new Map();   // 지금 보는 날짜의 영상 주소
 /* ---------- 데이터 ---------- */
 
 async function refresh() {
-  const [c, d] = await Promise.all([db.allClips(), db.allDays()]);
+  const [c, d, l] = await Promise.all([db.allClips(), db.allDays(), db.localIds()]);
+  local = l;
   clips = c.filter(x => !x.deleted);
   titles = new Map(d.map(x => [x.date, x.title]));
   return c;
@@ -128,6 +132,7 @@ async function addFiles(list, { camera = false, dates: given } = {}) {
   else if (failed) msg.push(`${failed}개는 읽지 못했습니다. 기기에 저장된 파일인지 확인해 주세요`);
   toast(msg.join('. '));
   await askUnknown();
+  touched(500);
 }
 
 /* ---------- 화면: 목록 ---------- */
@@ -158,14 +163,16 @@ function renderList() {
         items.length > 6 ? h('span', { class: 'more' }, `+${items.length - 6}`) : null)));
   }
   const foot = h('p', { class: 'foot' });
-  foot.textContent = `이 기기에 영상 ${clips.length}개, ${size(clips.reduce((n, c) => n + c.size, 0))}를 보관하고 있습니다.`;
+  const here = clips.filter(c => local.has(c.id)), room = size(here.reduce((n, c) => n + c.size, 0));
+  foot.textContent = here.length === clips.length ? `이 기기에 영상 ${clips.length}개, ${room}를 보관하고 있습니다.`
+    : `영상 ${clips.length}개 가운데 ${here.length}개가 이 기기에 있습니다. 나머지는 함께 보는 곳에서 받아 옵니다.`;
   view.replaceChildren(h('h1', { class: 'sr' }, '날짜별 영상'), ...out, foot);
 }
 
 function renderEmpty() {
   view.replaceChildren(h('section', { class: 'empty' },
     h('h1', {}, '흩어진 영상을', h('br'), '하루 한 편으로'),
-    h('p', {}, '카카오톡에서 저장한 동영상을 고르면 날짜별로 나누어 이어서 보여 드립니다. 영상은 이 기기에만 보관됩니다.'),
+    h('p', {}, '카카오톡에서 저장한 동영상을 고르면 날짜별로 나누어 이어서 보여 드립니다. 영상은 이 기기에 보관됩니다.'),
     h('button', { class: 'btn btn-primary btn-large', type: 'button', onclick: () => chooseVideos() }, '동영상 고르기'),
     h('p', { class: 'hint' }, '여러 개를 한 번에 고르거나 이 화면으로 끌어다 놓을 수 있습니다.')));
 }
@@ -195,10 +202,24 @@ async function renderDay(date) {
   for (const [id, u] of fileUrls) if (!next.has(id)) URL.revokeObjectURL(u);
   fileUrls = next;
 
-  const play = start => openPlayer({
-    date, title: titles.get(date) ?? '', start,
-    items: items.map(c => ({ url: fileUrls.get(c.id) ?? '', duration: c.duration, texts: c.texts })),
-  });
+  const missing = items.filter(c => !local.has(c.id));
+  const play = async start => {
+    if (missing.length) {
+      const ok = await fetchMissing(missing);
+      await refresh();
+      if (routeDate() !== date) return;
+      await render();
+      if (!ok) return;
+    }
+    // 내려받지 못한 영상은 빼고 재생한다
+    const ready = missing.length ? clipsOn(date).filter(c => fileUrls.get(c.id)) : items;
+    if (!ready.length) return;
+    openPlayer({
+      date, title: titles.get(date) ?? '',
+      start: Math.max(0, ready.findIndex(c => c.id === items[start].id)),
+      items: ready.map(c => ({ url: fileUrls.get(c.id) ?? '', duration: c.duration, texts: c.texts })),
+    });
+  };
 
   const cover = thumbUrl(items.find(c => c.thumb) ?? items[0]);
   const title = h('input', {
@@ -213,7 +234,8 @@ async function renderDay(date) {
     h('div', { class: 'detail' },
       h('button', { class: 'cover', type: 'button', 'data-key': 'cover', 'aria-label': '이어보기', onclick: () => play(0) },
         cover ? [h('img', { class: 'blur', src: cover, alt: '' }), h('img', { src: cover, alt: '' })] : null,
-        h('span', { class: 'cover-play' }, icon('play'), `이어보기 ${clock(sum(items))}`)),
+        h('span', { class: 'cover-play' }, icon('play'), missing.length
+          ? `내려받아 이어보기 ${size(missing.reduce((n, c) => n + c.size, 0))}` : `이어보기 ${clock(sum(items))}`)),
       h('div', { class: 'info' },
         h('div', { class: 'info-date' },
           h('h1', {}, longDate(date)),
@@ -226,6 +248,9 @@ async function renderDay(date) {
 // 아이폰은 이 화면에서도 사진 앱의 영상을 한 번에 추가한다
 const moreButton = () => isApple && h('button', { class: 'btn day-more', type: 'button', 'data-key': 'more', onclick: chooseVideos }, '사진 앱에서 여러 개 추가');
 
+
+// 함께 보는 영상은 올린 사람과 영상함 주인만 지운다
+const mayRemove = c => !box.room() || !c.by || c.by === device || box.owner()?.at === box.room().at;
 
 function clipRow(c, i, items, play) {
   const n = i + 1;
@@ -241,13 +266,14 @@ function clipRow(c, i, items, play) {
       h('span', {}, c.dateSource === 'modified' || c.noTime || dateUnknown(c) ? '시각 모름' : timeOf(c.takenAt)),
       c.dateSource === 'modified' || dateUnknown(c) ? h('em', {}, '날짜 확인 필요') : null,
       c.texts?.length ? h('span', { class: 'has-text' }, `글자: ${c.texts[0].text}${c.texts.length > 1 ? ` 외 ${c.texts.length - 1}개` : ''}`) : null,
+      local.has(c.id) ? null : h('span', {}, '아직 받지 않음'),
       c.width ? null : h('em', {}, '이 기기에서 재생 불가')),
     h('div', { class: 'clip-actions' },
-      btn('text', '글자 넣기', () => editClip(c), !c.width),
+      btn('text', '글자 넣기', () => editClip(c), !c.width || !local.has(c.id)),
       btn('up', '위로', () => reorder(items, i, -1), i === 0),
       btn('down', '아래로', () => reorder(items, i, 1), i === items.length - 1),
       btn('calendar', '날짜 변경', () => changeClipDate(c)),
-      btn('trash', '삭제', () => remove(c))));
+      btn('trash', mayRemove(c) ? '삭제' : '삭제는 올린 사람만 할 수 있습니다', () => remove(c), !mayRemove(c))));
 }
 
 /* ---------- 편집 ---------- */
@@ -257,11 +283,12 @@ function saveTitle(date, value) {
   titles.set(date, value.trim());
   titleQueue = titleQueue
     .then(() => db.save({ days: [{ date, title: value.trim() }] }))
+    .then(() => touched())
     .catch(() => toast('제목을 저장하지 못했습니다. 저장 공간을 확인해 주세요'));
 }
 
 const guard = fn => async (...args) => {
-  try { await fn(...args); } catch (err) {
+  try { await fn(...args); touched(); } catch (err) {
     console.error(err);
     await refresh();
     await render();
@@ -291,7 +318,7 @@ const remove = guard(async clip => {
   await db.save({ clips: [clip] });
   clips = clips.filter(c => c !== clip);
   await render();
-  toast('앱에서 삭제했습니다. 기기의 원본은 그대로입니다', {
+  toast(box.room() ? '함께 보는 모두의 앱에서 삭제합니다. 갤러리의 원본은 그대로입니다' : '앱에서 삭제했습니다. 기기의 원본은 그대로입니다', {
     action: '되돌리기',
     run: guard(async () => {
       clip.deleted = false;
@@ -299,7 +326,7 @@ const remove = guard(async clip => {
       clips.push(clip);
       await render();
     }),
-    expire: () => db.purge([clip]).catch(console.error),
+    expire: () => db.purge([clip]).then(() => touched(500)).catch(console.error),
   });
 });
 
@@ -394,6 +421,21 @@ function go(date) {
   if (location.hash === hash) return render();
   location.hash = hash;
 }
+
+// 다른 기기에서 바뀐 내용을 화면에 반영한다. 제목 입력, 재생, 편집 중이면 끝난 뒤에 한다.
+let waiting = false;
+const WINDOWS = ['player', 'editor', 'date-dialog', 'when-dialog'];
+const occupied = () => busy || document.activeElement?.classList.contains('title') || WINDOWS.some(id => $(id).open);
+async function showChanges() {
+  if (occupied()) { waiting = true; return; }
+  waiting = false;
+  await titleQueue;
+  await refresh();
+  await render();
+}
+const catchUp = () => setTimeout(() => { if (waiting) showChanges(); }, 300);
+view.addEventListener('focusout', catchUp);
+for (const id of WINDOWS) $(id).addEventListener('close', catchUp);
 
 async function render() {
   const key = document.activeElement?.dataset?.key;
@@ -526,7 +568,7 @@ addEventListener('drop', e => {
   $('drop').hidden = true;
   addFiles(e.dataTransfer.files);
 });
-addEventListener('beforeunload', e => { if (busy) e.preventDefault(); });
+addEventListener('beforeunload', e => { if (busy || isWorking()) e.preventDefault(); });
 
 try {
   const all = await refresh();
@@ -537,6 +579,7 @@ try {
   offerFreshStart();
   await receiveShared();
   await askUnknown();
+  startCloud({ isBusy: () => busy, onChange: showChanges });
 } catch (err) {
   console.error(err);
   view.replaceChildren(h('section', { class: 'empty' },

@@ -34,6 +34,7 @@ const PATHS = {
   down: '<path d="M12 5.5v13M6.5 13l5.5 5.5 5.5-5.5"/>',
   back: '<path d="M14.5 5.5L8 12l6.5 6.5"/>',
   calendar: '<path d="M4.5 6.5h15v13h-15zM4.5 10.5h15M8.5 4v4M15.5 4v4"/>',
+  cloud: '<path d="M7.5 18.5a4 4 0 0 1-.6-7.95 5.5 5.5 0 0 1 10.6-.9 4.45 4.45 0 0 1-.5 8.85z"/>',
   menu: '<path d="M4.5 7h15M4.5 12h15M4.5 17h15"/>',
   text: '<path d="M5.5 8V5.5h13V8M12 5.5v13M9.5 18.5h5"/>',
   trash: '<path d="M5 7h14M9.5 7V4.5h5V7M7 7l.8 12.5h8.4L17 7"/>',
