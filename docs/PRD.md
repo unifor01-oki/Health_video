@@ -7,15 +7,14 @@
 1. **추가, 날짜 분류, 제목, 이어보기**
    - 여러 개 선택, 끌어다 놓기, 중복 제외
    - 날짜 판단: 파일명 → 영상 정보의 촬영일 → 파일 수정일(이때 "날짜 확인 필요" 표시)
+   - 영상 위 글자: 내용, 위치, 크기, 색, 보이는 구간을 언제든 다시 편집(원본은 그대로)
    - 영상별·하루 전체 날짜 변경, 순서 변경, 삭제와 되돌리기(원본은 유지)
-2. **구글 드라이브 동기화**
-   - 서버 없이 앱이 사용자의 드라이브에 직접 저장, 권한은 `drive.file`(앱이 만든 파일만)
-   - `Health_video/data-기기.json`, `원본/`, `썸네일/`, (3단계) `완성/`. 영상은 재생할 때 내려받음
-   - 기기마다 자기 목록 파일만 써서 동시에 동기화해도 덮어쓰지 않음. 같은 영상은 하나로 합침
-   - 충돌은 나중에 고친 것 우선(`updatedAt`), 삭제는 `deleted` 표시로 전달
-   - 올리기 전 용량 확인, 이어 올리기
+2. **영상함과 바로가기**
+   - 이름과 저장소가 나뉜 영상함을 새 창으로 열어 다른 용도, 다른 사람이 사용
+   - PC 바탕화면과 휴대폰 홈 화면 바로가기
+   - 구글 드라이브 동기화는 사용자 결정으로 넣지 않음(2027-01-01)
 3. **하나로 저장(MP4)**
-   - WebCodecs + Mediabunny, 맨 앞에 날짜·제목 화면 3초
+   - WebCodecs + Mediabunny, 넣은 글자를 영상에 새겨서 저장
    - 첫 영상 방향 기준, 남는 부분은 검은 여백, 최대 1080p
    - 지원하지 않는 기기는 이어보기만 제공
 4. **배포와 설치**: HTTPS 정적 호스팅, 홈 화면 설치, 실기기 테스트
@@ -23,7 +22,7 @@
 ## 제외
 자체 서버, 자막·음악·필터, 카카오톡 대화방에서 자동으로 가져오기
 
-## 데이터
-- clips: id, date, order, name, size, type, fingerprint, takenAt, dateSource, duration, width, height, thumb, createdAt, updatedAt, deleted
+## 데이터 (영상함마다 따로)
+- clips: id, date, order, name, size, type, fingerprint, takenAt, dateSource, duration, width, height, thumb, texts, createdAt, updatedAt, deleted
 - days: date, title, updatedAt
 - files: 영상 원본 사본. 구형 아이폰 호환을 위해 OPFS 대신 IndexedDB에 저장

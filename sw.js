@@ -1,7 +1,7 @@
-// 앱 파일을 기기에 보관해 서버나 인터넷 없이도 열리게 한다. 영상과 구글 통신에는 관여하지 않는다.
+// 앱 파일을 기기에 보관해 서버나 인터넷 없이도 열리게 한다. 영상에는 관여하지 않는다.
 const CACHE = 'Health_video';
 const CORE = ['./', 'styles.css', 'icon.svg', 'manifest.webmanifest', 'fonts/pretendard.css', 'fonts/gowun.css',
-  ...['app', 'auth', 'cloud', 'config', 'db', 'drive', 'media', 'merge', 'player', 'sync', 'ui'].map(n => `js/${n}.js`)];
+  ...['app', 'box', 'db', 'media', 'menu', 'player', 'texts', 'ui'].map(n => `js/${n}.js`)];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'no-cache' })))).then(() => self.skipWaiting()));

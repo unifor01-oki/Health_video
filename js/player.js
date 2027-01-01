@@ -2,13 +2,14 @@
 // 비디오 요소 두 개를 번갈아 쓰며, 다음 영상을 미리 준비해 두었다가 바로 바꾼다.
 
 import { $, h, icon, clock, longDate } from './ui.js';
+import { fit, paint } from './texts.js';
 
-const dialog = $('player'), stage = $('stage'), scrub = $('scrub'), card = $('titlecard');
+const dialog = $('player'), stage = $('stage'), scrub = $('scrub'), layer = $('p-layer');
 const vids = [...stage.querySelectorAll('video')];
 
 let clips = [], starts = [], total = 0;
 let cur = 0, idx = 0, playing = false, finished = false;
-let idleTimer, msgTimer, cardTimer, frame;
+let idleTimer, msgTimer, frame;
 
 const active = () => vids[cur];
 const holds = (v, i) => v.dataset.i === String(i);
@@ -89,6 +90,8 @@ function seekTotal(t) {
 const position = () => finished ? total : starts[idx] + Math.min(active().currentTime, clips[idx].duration || Infinity);
 
 function tick() {
+  fit(layer, active());
+  paint(layer, clips[idx].texts, active().currentTime);
   const t = position();
   scrub.value = t;
   scrub.setAttribute('aria-valuetext', `${clock(t)} / ${clock(total)}, ${idx + 1}번째 영상`);
@@ -128,11 +131,6 @@ export function openPlayer({ date, title, items, start = 0 }) {
   show(start, 0, true);
   if (start + 1 < clips.length) unlock(vids[1 - cur]);
 
-  clearTimeout(cardTimer);
-  card.classList.toggle('on', start === 0);
-  card.querySelector('p').textContent = longDate(date);
-  card.querySelector('h2').textContent = title;
-  cardTimer = setTimeout(() => card.classList.remove('on'), 2600);
   cancelAnimationFrame(frame);
   tick();
 }
@@ -140,7 +138,7 @@ export function openPlayer({ date, title, items, start = 0 }) {
 dialog.addEventListener('close', () => {
   cancelAnimationFrame(frame);
   clearTimeout(idleTimer);
-  clearTimeout(cardTimer);
+  layer.replaceChildren();
   playing = false;
   for (const v of vids) {
     delete v.dataset.i;

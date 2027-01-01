@@ -1,6 +1,6 @@
 {
-  "name": "Health_video",
-  "short_name": "Health_video",
+  "name": "Health_video by oki",
+  "short_name": "Health_video by oki",
   "description": "받은 동영상을 날짜별로 모아 하루를 한 편으로 이어 봅니다.",
   "lang": "ko",
   "start_url": "./",
@@ -25,5 +25,6 @@
       "type": "image/png",
       "purpose": "maskable"
     }
-  ]
+  ],
+  "id": "./"
 }

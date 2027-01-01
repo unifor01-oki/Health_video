@@ -1,0 +1,73 @@
+// 메뉴: 이름 바꾸기, 새 영상함, 바로가기, 링크 보내기
+
+import * as box from './box.js';
+import { $, h, icon, toast } from './ui.js';
+
+const menu = $('menu-dialog');
+let install = null; // 크롬이 주는 설치 기능
+
+const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+
+function openWindow(url) {
+  const wide = matchMedia('(min-width: 900px) and (hover: hover)').matches;
+  const win = window.open(url, '_blank', wide ? 'popup,width=1280,height=860' : '');
+  if (!win) toast('브라우저가 새 창을 막았습니다. 주소창 옆에서 팝업을 허용해 주세요');
+}
+
+function drawBoxes() {
+  const list = box.others();
+  $('box-list').replaceChildren(...list.map(([key, name]) => h('li', {},
+    h('button', { class: 'box-open', type: 'button', onclick: () => openWindow(box.link(key, name)) }, name, h('span', {}, '새 창으로 열기')),
+    key ? h('button', {
+      class: 'icon', type: 'button', 'aria-label': `${name} 삭제`, title: '삭제',
+      onclick: () => {
+        if (!confirm(`"${name}" 영상함과 그 안의 영상, 제목, 글자를 모두 삭제할까요?\n되돌릴 수 없습니다. 기기에 있는 원본 영상은 그대로입니다.`)) return;
+        box.remove(key);
+        drawBoxes();
+      },
+    }, icon('trash')) : null)));
+  $('box-list').hidden = !list.length;
+}
+
+function drawShortcut() {
+  const help = $('shortcut-help'), button = $('shortcut');
+  button.hidden = installed() || !install;
+  if (installed()) help.textContent = '바로가기로 열려 있습니다.';
+  else if (install) help.textContent = '아이콘을 눌러 앱처럼 바로 엽니다.';
+  else if (ios) help.textContent = '사파리 아래쪽의 공유 버튼을 누르고 "홈 화면에 추가"를 고르세요. 영상은 추가한 아이콘으로 연 뒤에 넣으세요.';
+  else help.textContent = '브라우저 메뉴(⋮)에서 "홈 화면에 추가" 또는 "앱 설치"를 고르세요. 이미 만들었다면 메뉴에 나오지 않습니다.';
+}
+
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); install = e; drawShortcut(); });
+addEventListener('appinstalled', () => { install = null; drawShortcut(); toast('바로가기를 만들었습니다'); });
+
+$('menu').append(icon('menu'));
+$('menu-close').append(icon('close'));
+$('menu').onclick = () => {
+  $('box-name').value = box.name();
+  $('new-name').value = '';
+  drawBoxes();
+  drawShortcut();
+  menu.showModal();
+};
+$('menu-close').onclick = () => menu.close();
+$('box-name').onchange = e => { box.rename(e.target.value); e.target.value = box.name(); };
+$('box-name').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) e.target.blur(); };
+$('new-box').onsubmit = e => {
+  e.preventDefault();
+  openWindow(box.create($('new-name').value));
+  $('new-name').value = '';
+  drawBoxes();
+};
+$('shortcut').onclick = async () => {
+  await install.prompt();
+  install = null;
+  drawShortcut();
+};
+$('share').onclick = async () => {
+  try {
+    if (navigator.share && matchMedia('(hover: none)').matches) await navigator.share({ title: box.name(), url: box.link() });
+    else { await navigator.clipboard.writeText(box.link()); toast('링크를 복사했습니다. 받은 사람은 빈 영상함으로 시작합니다'); }
+  } catch (err) { if (err.name !== 'AbortError') prompt('이 주소를 복사하세요', box.link()); }
+};

@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f3eeec">
 <meta name="description" content="받은 동영상을 날짜별로 모아 하루를 한 편으로 이어 봅니다.">
-<title>Health_video</title>
+<title>Health_video by oki</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<meta name="apple-mobile-web-app-title" content="Health_video">
+<meta name="apple-mobile-web-app-title" content="Health_video by oki">
 <meta name="referrer" content="no-referrer">
 <link rel="stylesheet" href="fonts/pretendard.css">
 <link rel="stylesheet" href="fonts/gowun.css">
@@ -17,9 +17,9 @@
 </head>
 <body>
 <header class="bar">
-  <a class="brand" href="#/">Health_video</a>
-  <button class="btn cloud" id="cloud" type="button"></button>
+  <a class="brand" id="brand" href="#/">Health_video by oki</a>
   <button class="btn btn-primary" id="add" type="button" aria-label="동영상 추가"><span class="wide">동영상 </span>추가</button>
+  <button class="icon" id="menu" type="button" aria-label="메뉴" title="메뉴"></button>
   <input id="picker" type="file" accept="video/*,.mp4,.mov,.m4v,.webm,.3gp" multiple hidden>
 </header>
 
@@ -46,21 +46,73 @@
   </form>
 </dialog>
 
-<dialog class="sheet" id="cloud-dialog" aria-labelledby="cloud-heading">
+<dialog class="sheet" id="menu-dialog" aria-label="메뉴">
   <div class="sheet-head">
-    <h2 id="cloud-heading">구글 드라이브</h2>
-    <button class="icon" type="button" id="cloud-close" aria-label="닫기"></button>
+    <h2>메뉴</h2>
+    <button class="icon" type="button" id="menu-close" aria-label="닫기"></button>
   </div>
-  <div id="cloud-body" aria-live="polite"></div>
-  <div class="bar-line" id="cloud-bar" hidden></div>
-  <div class="sheet-actions" id="cloud-actions"></div>
+  <section>
+    <label for="box-name">이 영상함의 이름</label>
+    <input id="box-name" type="text" maxlength="40" autocomplete="off" enterkeyhint="done">
+    <button class="link" type="button" id="share">이 이름으로 링크 보내기</button>
+  </section>
+  <section>
+    <h3>바로가기</h3>
+    <p id="shortcut-help"></p>
+    <button class="btn" type="button" id="shortcut" hidden>바탕화면에 바로가기 만들기</button>
+  </section>
+  <section>
+    <h3>다른 영상함</h3>
+    <p>이름과 영상이 따로 보관되는 새 창을 엽니다.</p>
+    <form class="row" id="new-box">
+      <input id="new-name" type="text" maxlength="40" required autocomplete="off" aria-label="새 영상함 이름" placeholder="예: 가족 여행">
+      <button class="btn btn-primary" type="submit">새 창 열기</button>
+    </form>
+    <ul class="boxes" id="box-list"></ul>
+  </section>
+</dialog>
+
+<dialog class="editor" id="editor" aria-label="영상에 글자 넣기">
+  <div class="e-screen">
+    <video id="e-video" playsinline preload="auto"></video>
+    <div class="text-layer" id="e-layer"></div>
+  </div>
+  <div class="e-transport">
+    <button class="icon" type="button" id="e-play"></button>
+    <input type="range" id="e-scrub" min="0" max="0" step="0.05" value="0" aria-label="재생 위치">
+    <span id="e-clock"></span>
+  </div>
+  <div class="e-panel">
+    <div class="e-head">
+      <h2>글자 넣기</h2>
+      <button class="btn btn-primary" type="button" id="e-done">완료</button>
+    </div>
+    <div class="chips">
+      <div id="e-list"></div>
+      <button class="chip add" type="button" id="e-add">+ 글자 추가</button>
+    </div>
+    <p class="e-empty" id="e-empty">글자를 추가한 뒤 영상 위에서 끌어 원하는 자리로 옮기세요.</p>
+    <div id="e-fields" hidden>
+      <textarea id="e-text" rows="2" maxlength="200" placeholder="글자를 입력하세요" aria-label="글자 내용"></textarea>
+      <div class="field"><span>색</span><div class="swatches" id="e-colors"></div></div>
+      <label class="field"><span>크기</span><input type="range" id="e-size" min="3" max="24" step="0.5"></label>
+      <label class="field"><span>바탕 상자</span><input type="checkbox" id="e-box"></label>
+      <div class="when">
+        <p id="e-when"></p>
+        <button class="btn" type="button" id="e-from">지금부터 보이기</button>
+        <button class="btn" type="button" id="e-to">지금까지 보이기</button>
+        <button class="link" type="button" id="e-all">영상 내내 보이기</button>
+      </div>
+      <button class="link" type="button" id="e-delete">이 글자 삭제</button>
+    </div>
+  </div>
 </dialog>
 
 <dialog class="player" id="player" aria-label="이어보기">
   <div class="stage" id="stage">
     <video playsinline preload="auto"></video>
     <video playsinline preload="auto"></video>
-    <div class="titlecard" id="titlecard" aria-hidden="true"><p></p><h2></h2></div>
+    <div class="text-layer" id="p-layer"></div>
     <p class="player-msg" id="player-msg" role="status"></p>
     <div class="ctl-top">
       <p id="player-label"></p>

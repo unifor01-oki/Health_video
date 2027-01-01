@@ -2,15 +2,13 @@ import * as db from './db.js';
 import { detectDate, fingerprint, inspect, isVideo, toDateKey } from './media.js';
 import { $, h, icon, clock, size, weekday, longDate, timeOf, toast } from './ui.js';
 import { openPlayer } from './player.js';
-import { finishConnect, linked } from './auth.js';
-import { canOffer, fetchMissing, isWorking, offerUpload, startCloud, touched } from './cloud.js';
-
-const returned = finishConnect(); // 구글 로그인에서 돌아온 경우 주소를 먼저 정리한다
+import { editTexts } from './texts.js';
+import * as box from './box.js';
+import './menu.js';
 
 const view = $('view');
 let clips = [];          // 삭제되지 않은 영상
 let titles = new Map();  // 날짜 → 제목
-let local = new Set();   // 이 기기에 사본이 있는 영상 id
 let busy = false;
 const thumbs = new Map();   // 영상 id → 썸네일 주소
 let fileUrls = new Map();   // 지금 보는 날짜의 영상 주소
@@ -18,8 +16,7 @@ let fileUrls = new Map();   // 지금 보는 날짜의 영상 주소
 /* ---------- 데이터 ---------- */
 
 async function refresh() {
-  const [c, d, ids] = await Promise.all([db.allClips(), db.allDays(), db.localIds()]);
-  local = ids;
+  const [c, d] = await Promise.all([db.allClips(), db.allDays()]);
   clips = c.filter(x => !x.deleted);
   titles = new Map(d.map(x => [x.date, x.title]));
   return c;
@@ -107,8 +104,7 @@ async function addFiles(list) {
   if (duplicate) msg.push(`이미 있는 영상 ${duplicate}개는 넣지 않았습니다`);
   if (full) msg.push('저장 공간이 부족해 멈췄습니다. 공간을 비운 뒤 나머지를 다시 넣어 주세요');
   else if (failed) msg.push(`${failed}개는 읽지 못했습니다. 기기에 저장된 파일인지 확인해 주세요`);
-  toast(msg.join('. '), added && canOffer() ? { action: '드라이브에 올리기', run: offerUpload } : {});
-  touched(500);
+  toast(msg.join('. '));
 }
 
 /* ---------- 화면: 목록 ---------- */
@@ -129,7 +125,7 @@ function renderList() {
     const title = titles.get(date);
     const unsure = items.filter(c => c.dateSource === 'modified').length;
     out.push(h('a', { class: 'day', href: `#/day/${date}` },
-      h('div', { class: 'day-date' }, h('b', {}, String(d)), h('span', {}, weekday(date))),
+      h('div', { class: 'day-date' }, h('span', { class: 'ym' }, `${y}.${m}.`), h('b', {}, String(d)), h('span', {}, weekday(date))),
       h('div', { class: 'day-body' },
         h('h3', { class: title ? null : 'untitled' }, title || '제목 없음'),
         h('p', { class: 'meta' }, `영상 ${items.length}개, ${clock(sum(items))}`,
@@ -139,17 +135,14 @@ function renderList() {
         items.length > 6 ? h('span', { class: 'more' }, `+${items.length - 6}`) : null)));
   }
   const foot = h('p', { class: 'foot' });
-  const here = clips.filter(c => local.has(c.id));
-  foot.textContent = here.length
-    ? `영상 ${clips.length}개 가운데 ${here.length}개(${size(here.reduce((n, c) => n + c.size, 0))})가 이 기기에 있습니다.`
-    : `영상 ${clips.length}개가 모두 드라이브에 있습니다. 재생할 때 내려받습니다.`;
+  foot.textContent = `이 기기에 영상 ${clips.length}개, ${size(clips.reduce((n, c) => n + c.size, 0))}를 보관하고 있습니다.`;
   view.replaceChildren(h('h1', { class: 'sr' }, '날짜별 영상'), ...out, foot);
 }
 
 function renderEmpty() {
   view.replaceChildren(h('section', { class: 'empty' },
     h('h1', {}, '흩어진 영상을', h('br'), '하루 한 편으로'),
-    h('p', {}, '카카오톡에서 저장한 동영상을 고르면 날짜별로 나누어 이어서 보여 드립니다. 다른 기기에서 정리한 목록은 드라이브를 연결하면 나타납니다.'),
+    h('p', {}, '카카오톡에서 저장한 동영상을 고르면 날짜별로 나누어 이어서 보여 드립니다. 영상은 이 기기에만 보관됩니다.'),
     h('button', { class: 'btn btn-primary btn-large', type: 'button', onclick: () => $('picker').click() }, '동영상 고르기'),
     h('p', { class: 'hint' }, '여러 개를 한 번에 고르거나 이 화면으로 끌어다 놓을 수 있습니다.')));
 }
@@ -179,24 +172,10 @@ async function renderDay(date) {
   for (const [id, u] of fileUrls) if (!next.has(id)) URL.revokeObjectURL(u);
   fileUrls = next;
 
-  const missing = items.filter(c => !local.has(c.id));
-  const play = async start => {
-    if (missing.length) {
-      const ok = await fetchMissing(missing);
-      await refresh();
-      if (routeDate() !== date) return;
-      await render();
-      if (!ok) return;
-    }
-    // 내려받지 못한 영상은 빼고 재생한다
-    const ready = clipsOn(date).filter(c => fileUrls.get(c.id));
-    if (!ready.length) return;
-    openPlayer({
-      date, title: titles.get(date) ?? '',
-      start: Math.max(0, ready.findIndex(c => c.id === items[start].id)),
-      items: ready.map(c => ({ url: fileUrls.get(c.id), duration: c.duration })),
-    });
-  };
+  const play = start => openPlayer({
+    date, title: titles.get(date) ?? '', start,
+    items: items.map(c => ({ url: fileUrls.get(c.id) ?? '', duration: c.duration, texts: c.texts })),
+  });
 
   const cover = thumbUrl(items.find(c => c.thumb) ?? items[0]);
   const title = h('input', {
@@ -211,8 +190,7 @@ async function renderDay(date) {
     h('div', { class: 'detail' },
       h('button', { class: 'cover', type: 'button', 'data-key': 'cover', 'aria-label': '이어보기', onclick: () => play(0) },
         cover ? [h('img', { class: 'blur', src: cover, alt: '' }), h('img', { src: cover, alt: '' })] : null,
-        h('span', { class: 'cover-play' }, icon('play'), missing.length
-          ? `내려받아 이어보기 ${size(missing.reduce((n, c) => n + c.size, 0))}` : `이어보기 ${clock(sum(items))}`)),
+        h('span', { class: 'cover-play' }, icon('play'), `이어보기 ${clock(sum(items))}`)),
       h('div', { class: 'info' },
         h('div', { class: 'info-date' },
           h('h1', {}, longDate(date)),
@@ -234,9 +212,10 @@ function clipRow(c, i, items, play) {
       h('b', {}, `${n}번째 영상`),
       h('span', {}, c.dateSource === 'modified' ? '촬영 시각 모름' : timeOf(c.takenAt)),
       c.dateSource === 'modified' ? h('em', {}, '날짜 확인 필요') : null,
-      local.has(c.id) ? null : h('span', {}, '드라이브에 보관'),
+      c.texts?.length ? h('span', { class: 'has-text' }, `글자: ${c.texts[0].text}${c.texts.length > 1 ? ` 외 ${c.texts.length - 1}개` : ''}`) : null,
       c.width ? null : h('em', {}, '이 기기에서 재생 불가')),
     h('div', { class: 'clip-actions' },
+      btn('text', '글자 넣기', () => editClip(c), !c.width),
       btn('up', '위로', () => reorder(items, i, -1), i === 0),
       btn('down', '아래로', () => reorder(items, i, 1), i === items.length - 1),
       btn('calendar', '날짜 변경', () => changeClipDate(c)),
@@ -250,12 +229,11 @@ function saveTitle(date, value) {
   titles.set(date, value.trim());
   titleQueue = titleQueue
     .then(() => db.save({ days: [{ date, title: value.trim() }] }))
-    .then(() => touched())
     .catch(() => toast('제목을 저장하지 못했습니다. 저장 공간을 확인해 주세요'));
 }
 
 const guard = fn => async (...args) => {
-  try { await fn(...args); touched(); } catch (err) {
+  try { await fn(...args); } catch (err) {
     console.error(err);
     await refresh();
     await render();
@@ -271,12 +249,21 @@ const reorder = guard(async (items, i, step) => {
   await render();
 });
 
+const editClip = guard(async clip => {
+  const texts = await editTexts(fileUrls.get(clip.id), clip.texts);
+  if (!texts) return;
+  clip.texts = texts;
+  await db.save({ clips: [clip] });
+  await render();
+  toast('글자를 저장했습니다');
+});
+
 const remove = guard(async clip => {
   clip.deleted = true;
   await db.save({ clips: [clip] });
   clips = clips.filter(c => c !== clip);
   await render();
-  toast(linked() ? '모든 기기의 앱에서 삭제합니다. 드라이브 사본은 휴지통으로 갑니다' : '앱에서 삭제했습니다. 기기의 원본은 그대로입니다', {
+  toast('앱에서 삭제했습니다. 기기의 원본은 그대로입니다', {
     action: '되돌리기',
     run: guard(async () => {
       clip.deleted = false;
@@ -284,7 +271,7 @@ const remove = guard(async clip => {
       clips.push(clip);
       await render();
     }),
-    expire: () => db.purge([clip]).then(() => touched(500)).catch(console.error),
+    expire: () => db.purge([clip]).catch(console.error),
   });
 });
 
@@ -351,21 +338,6 @@ function go(date) {
   location.hash = hash;
 }
 
-// 다른 기기에서 바뀐 내용을 화면에 반영한다. 제목 입력, 재생, 날짜 선택 중이면 끝난 뒤에 한다.
-let waiting = false;
-const occupied = () => busy || document.activeElement?.classList.contains('title') || $('player').open || $('date-dialog').open;
-async function showChanges() {
-  if (occupied()) { waiting = true; return; }
-  waiting = false;
-  await titleQueue;
-  await refresh();
-  await render();
-}
-const catchUp = () => setTimeout(() => { if (waiting) showChanges(); }, 300);
-view.addEventListener('focusout', catchUp);
-$('player').addEventListener('close', catchUp);
-$('date-dialog').addEventListener('close', catchUp);
-
 async function render() {
   const key = document.activeElement?.dataset?.key;
   const date = routeDate();
@@ -386,6 +358,8 @@ addEventListener('hashchange', async () => {
 
 /* ---------- 시작 ---------- */
 
+box.apply();
+
 $('add').onclick = () => $('picker').click();
 $('picker').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addFiles(f); };
 
@@ -401,7 +375,7 @@ addEventListener('drop', e => {
   $('drop').hidden = true;
   addFiles(e.dataTransfer.files);
 });
-addEventListener('beforeunload', e => { if (busy || isWorking()) e.preventDefault(); });
+addEventListener('beforeunload', e => { if (busy) e.preventDefault(); });
 
 try {
   const all = await refresh();
@@ -409,7 +383,6 @@ try {
   // 지난번에 되돌리지 않고 닫은 삭제 항목의 용량을 비운다
   const stale = all.filter(c => c.deleted && !c.purged);
   if (stale.length) await db.purge(stale);
-  startCloud({ returned, isBusy: () => busy, onChange: showChanges });
 } catch (err) {
   console.error(err);
   view.replaceChildren(h('section', { class: 'empty' },
