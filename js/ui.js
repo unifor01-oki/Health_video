@@ -1,6 +1,8 @@
 // 작은 화면 도구 모음
 
 export const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+// 삼성 휴대폰은 (hover: hover) 라고 답하는 경우가 있어 hover 로 판단하지 않는다
+export const isPhone = isApple || /Android/.test(navigator.userAgent) || matchMedia('(pointer: coarse)').matches;
 
 export const $ = id => document.getElementById(id);
 

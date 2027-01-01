@@ -1,11 +1,11 @@
 import * as db from './db.js';
 import { detectDate, fingerprint, inspect, isVideo, toDateKey } from './media.js';
-import { $, h, icon, isApple, clock, size, weekday, longDate, timeOf, toast } from './ui.js';
+import { $, h, icon, isApple, isPhone, clock, size, weekday, longDate, timeOf, toast } from './ui.js';
 import { openPlayer } from './player.js';
 import { editTexts } from './texts.js';
 import * as box from './box.js';
 import './menu.js';
-import { saveDay, saving } from './save.js';
+import { canSend, saveDay, saving } from './save.js';
 
 const view = $('view');
 let clips = [];          // 삭제되지 않은 영상
@@ -197,8 +197,16 @@ async function renderDay(date) {
           h('h1', {}, longDate(date)),
           h('button', { class: 'link', type: 'button', 'data-key': 'day-date', onclick: () => changeDayDate(date) }, '날짜 변경')),
         title,
-        h('button', { class: 'btn day-save', type: 'button', 'data-key': 'save', onclick: () => saveDay({ date, title: titles.get(date) ?? '', clips: items }) }, '하나의 MP4로 저장'),
+        dayButton(date, items),
         h('ol', { class: 'clips' }, items.map((c, i) => clipRow(c, i, items, play))))));
+}
+
+// 안드로이드는 만든 영상을 바로 보낼 수 있을 때만, 아이폰은 그 자리에서 여러 영상을 추가한다
+function dayButton(date, items) {
+  const [text, onclick] = isApple ? ['사진 앱에서 여러 개 추가', chooseVideos]
+    : isPhone && !canSend ? [] : [isPhone ? '하나의 MP4로 만들어 보내기' : '하나의 MP4로 저장',
+      () => saveDay({ date, title: titles.get(date) ?? '', clips: items })];
+  return text ? h('button', { class: 'btn day-save', type: 'button', 'data-key': 'save', onclick }, text) : '';
 }
 
 function clipRow(c, i, items, play) {
@@ -358,6 +366,26 @@ addEventListener('hashchange', async () => {
   view.focus({ preventScroll: true });
 });
 
+// 이전 버전에서 넣은 영상이 남아 있으면 한 번만 묻는다
+function offerFreshStart() {
+  if (localStorage.getItem('fresh')) return;
+  if (!clips.length) { localStorage.setItem('fresh', '1'); return; }
+  $('fresh-text').textContent = `전에 넣은 영상 ${clips.length}개가 이 앱에 남아 있습니다. 모두 지우고 새로 시작할 수 있습니다. 갤러리와 파일에 있는 원본은 지워지지 않습니다.`;
+  $('fresh-keep').onclick = () => { localStorage.setItem('fresh', '1'); $('fresh-dialog').close(); };
+  $('fresh-go').onclick = e => { e.target.disabled = true; box.startOver(); };
+  $('fresh-dialog').showModal();
+}
+
+// 카카오톡 같은 앱 안의 브라우저는 저장소가 따로라 설치한 앱에서 영상이 보이지 않는다
+function warnInApp() {
+  const ua = navigator.userAgent, kakao = /KAKAOTALK/i.test(ua);
+  if (!kakao && !/NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|; wv\)/.test(ua)) return;
+  $('inapp').hidden = false;
+  if (kakao) $('inapp-open').href = `kakaotalk://web/openExternal?url=${encodeURIComponent(box.link())}`;
+  else if (/Android/.test(ua)) $('inapp-open').href = `intent://${box.link().replace(/^https?:\/\//, '')}#Intent;scheme=https;package=com.android.chrome;end`;
+  else $('inapp-open').hidden = true;
+}
+
 // 갤러리 등에서 공유로 보낸 영상. sw.js 가 받아 둔 것을 꺼내 넣는다.
 async function receiveShared() {
   if (!box.shared || !globalThis.caches) return;
@@ -378,6 +406,7 @@ async function receiveShared() {
 /* ---------- 시작 ---------- */
 
 box.apply();
+warnInApp();
 
 // 안드로이드는 요청한 형식에 따라 갤러리가 빠지거나 파일 탐색기가 빠지므로 먼저 묻는다.
 // 아이폰은 사진 보관함과 파일을 고르는 메뉴가 기본으로 나온다.
@@ -390,7 +419,7 @@ function pick(accept, camera) {
   $('picker').click();
 }
 function chooseVideos() {
-  if (!isApple && matchMedia('(hover: none) and (pointer: coarse)').matches) $('add-dialog').showModal();
+  if (isPhone && !isApple) $('add-dialog').showModal();
   else pick(isApple ? 'video/*' : ACCEPT);
 }
 $('add').onclick = chooseVideos;
@@ -421,6 +450,7 @@ try {
   // 지난번에 되돌리지 않고 닫은 삭제 항목의 용량을 비운다
   const stale = all.filter(c => c.deleted && !c.purged);
   if (stale.length) await db.purge(stale);
+  offerFreshStart();
   await receiveShared();
 } catch (err) {
   console.error(err);

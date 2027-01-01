@@ -46,6 +46,26 @@ export function remove(key) {
   indexedDB.deleteDatabase(`Health_video:${key}`);
 }
 
+// 이 기기에 저장한 것을 모두 지우고 처음 상태로 다시 연다
+export async function startOver() {
+  const found = (await indexedDB.databases?.())?.map(d => d.name) ?? Object.keys(read()).map(k => k ? `Health_video:${k}` : 'Health_video');
+  const mine = found.filter(n => n === 'haru-video' || n === 'Health_video' || n.startsWith('Health_video:'));
+  await Promise.all(mine.map(n => new Promise(done => {
+    const req = indexedDB.deleteDatabase(n);
+    req.onsuccess = req.onerror = done;
+    setTimeout(done, 5000); // 다른 창이 쓰고 있으면 그 창이 닫힐 때 지워진다
+  })));
+  await globalThis.caches?.delete('Health_video-inbox');
+  try {
+    const dir = await navigator.storage.getDirectory();
+    for await (const [name] of dir.entries()) if (name.startsWith('export-')) await dir.removeEntry(name);
+  } catch { /* 임시 저장소가 없는 기기 */ }
+  localStorage.removeItem('boxes');
+  localStorage.setItem('adopted', '1');
+  localStorage.setItem('fresh', '1');
+  location.replace(new URL('./', document.baseURI).href);
+}
+
 // 제목과 설치 정보에 이름을 반영한다. 이름이 다르면 바로가기도 그 이름으로 만들어진다.
 export function apply() {
   const label = name();

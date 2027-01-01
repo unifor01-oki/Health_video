@@ -1,7 +1,7 @@
 // 하루치 영상을 한 편처럼 이어 재생한다.
 // 비디오 요소 두 개를 번갈아 쓰며, 다음 영상을 미리 준비해 두었다가 바로 바꾼다.
 
-import { $, h, icon, clock, longDate } from './ui.js';
+import { $, h, icon, isPhone, clock, longDate } from './ui.js';
 import { fit, paint } from './texts.js';
 
 const dialog = $('player'), stage = $('stage'), scrub = $('scrub'), layer = $('p-layer');
@@ -159,7 +159,7 @@ for (const v of vids) {
   // 전화가 오거나 이어폰을 빼는 등 시스템이 멈춘 경우 버튼 모양을 맞춘다
   v.addEventListener('pause', () => { if (v === active() && playing && !v.ended && dialog.open) setPlaying(false); });
   v.addEventListener('click', () => {
-    if (matchMedia('(hover: none)').matches) {
+    if (isPhone) {
       if (stage.classList.contains('idle')) wake();
       else if (playing) stage.classList.add('idle');
     } else toggle();

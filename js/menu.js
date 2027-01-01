@@ -1,7 +1,7 @@
 // 메뉴: 이름 바꾸기, 새 영상함, 바로가기, 링크 보내기
 
 import * as box from './box.js';
-import { $, h, icon, isApple, toast } from './ui.js';
+import { $, h, icon, isApple, isPhone, toast } from './ui.js';
 
 const menu = $('menu-dialog');
 let install = null; // 크롬이 주는 설치 기능
@@ -9,7 +9,7 @@ let install = null; // 크롬이 주는 설치 기능
 const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
 function openWindow(url) {
-  const wide = matchMedia('(min-width: 900px) and (hover: hover)').matches;
+  const wide = !isPhone && matchMedia('(min-width: 900px)').matches;
   const win = window.open(url, '_blank', wide ? 'popup,width=1280,height=860' : '');
   if (!win) toast('브라우저가 새 창을 막았습니다. 주소창 옆에서 팝업을 허용해 주세요');
 }
@@ -59,6 +59,9 @@ $('new-box').onsubmit = e => {
   $('new-name').value = '';
   drawBoxes();
 };
+$('reset').onclick = () => {
+  if (confirm('모든 영상함의 영상, 제목, 글자를 지우고 처음부터 시작할까요?\n되돌릴 수 없습니다. 갤러리와 파일에 있는 원본 영상은 그대로입니다.')) box.startOver();
+};
 $('shortcut').onclick = async () => {
   await install.prompt();
   install = null;
@@ -66,7 +69,7 @@ $('shortcut').onclick = async () => {
 };
 $('share').onclick = async () => {
   try {
-    if (navigator.share && matchMedia('(hover: none)').matches) await navigator.share({ title: box.name(), url: box.link() });
+    if (navigator.share && isPhone) await navigator.share({ title: box.name(), url: box.link() });
     else { await navigator.clipboard.writeText(box.link()); toast('링크를 복사했습니다. 받은 사람은 빈 영상함으로 시작합니다'); }
   } catch (err) { if (err.name !== 'AbortError') prompt('이 주소를 복사하세요', box.link()); }
 };
