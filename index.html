@@ -56,10 +56,17 @@
     <h2 id="add-heading">동영상 추가</h2>
     <button class="icon" type="button" id="add-close" aria-label="닫기"></button>
   </div>
-  <button class="choice" type="button" id="from-gallery"><b>갤러리</b><span>사진첩을 보면서 여러 개를 고릅니다. 휴대폰이 날짜를 알려 주지 않으면 날짜를 여쭤봅니다.</span></button>
+  <div class="by-date">
+    <b>갤럭시 갤러리에서 날짜별로 보고 넣기</b>
+    <ol>
+      <li>휴대폰의 갤러리 앱을 엽니다.</li>
+      <li>날짜 아래의 동영상을 길게 눌러 여러 개 고릅니다.</li>
+      <li>공유를 누르고 이 앱을 고릅니다. 크롬으로 설치한 앱만 나옵니다.</li>
+    </ol>
+  </div>
+  <button class="choice" type="button" id="from-gallery"><b>갤러리</b><span>크롬의 선택 화면이 열립니다(월별 표시). 휴대폰이 날짜를 알려 주지 않으면 날짜를 여쭤봅니다.</span></button>
   <button class="choice" type="button" id="from-camera"><b>카메라</b><span>지금 촬영해서 오늘 날짜로 넣습니다.</span></button>
   <button class="choice" type="button" id="from-files"><b>내 파일 (카카오톡 날짜 그대로)</b><span>KakaoTalk 폴더에서 고르면 받은 날짜로 자동 정리됩니다.</span></button>
-  <p class="hint">바로가기를 설치했다면 갤러리에서 영상을 고르고 공유를 눌러 이 앱으로 바로 보낼 수도 있습니다.</p>
 </dialog>
 
 <dialog class="sheet" id="when-dialog" aria-labelledby="when-heading">
@@ -113,7 +120,7 @@
     <p>이 기기의 앱에 넣은 영상, 제목, 글자를 모두 지웁니다.</p>
     <button class="btn" type="button" id="reset">모두 삭제</button>
   </section>
-  <p class="hint">버전 2027.01.01-7</p>
+  <p class="hint">버전 2027.01.01-8</p>
 </dialog>
 
 <dialog class="sheet" id="save-dialog" aria-labelledby="save-heading">

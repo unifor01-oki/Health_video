@@ -5,7 +5,7 @@ import { openPlayer } from './player.js';
 import { editTexts } from './texts.js';
 import * as box from './box.js';
 import './menu.js';
-import { canSend, saveDay, saving } from './save.js';
+import { saveDay, saving } from './save.js';
 
 const view = $('view');
 let clips = [];          // 삭제되지 않은 영상
@@ -209,16 +209,15 @@ async function renderDay(date) {
           h('h1', {}, longDate(date)),
           h('button', { class: 'link', type: 'button', 'data-key': 'day-date', onclick: () => changeDayDate(date) }, '날짜 변경')),
         title,
-        dayButton(date, items),
+        dayButtons(date, items),
         h('ol', { class: 'clips' }, items.map((c, i) => clipRow(c, i, items, play))))));
 }
 
-// 안드로이드는 만든 영상을 바로 보낼 수 있을 때만, 아이폰은 그 자리에서 여러 영상을 추가한다
-function dayButton(date, items) {
-  const [text, onclick] = isApple ? ['사진 앱에서 여러 개 추가', chooseVideos]
-    : isPhone && !canSend ? [] : [isPhone ? '하나의 MP4로 만들어 보내기' : '하나의 MP4로 저장',
-      () => saveDay({ date, title: titles.get(date) ?? '', clips: items })];
-  return text ? h('button', { class: 'btn day-save', type: 'button', 'data-key': 'save', onclick }, text) : '';
+function dayButtons(date, items) {
+  const btn = (text, key, onclick) => h('button', { class: 'btn', type: 'button', 'data-key': key, onclick }, text);
+  return h('div', { class: 'day-save' },
+    btn('하나의 MP4로 저장', 'save', () => saveDay({ date, title: titles.get(date) ?? '', clips: items })),
+    isApple ? btn('사진 앱에서 여러 개 추가', 'more', chooseVideos) : null);
 }
 
 function clipRow(c, i, items, play) {

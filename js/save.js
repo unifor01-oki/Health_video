@@ -2,7 +2,7 @@
 
 import * as db from './db.js';
 import { render } from './render.js';
-import { $, h, clock, isPhone, size } from './ui.js';
+import { $, h, clock, isApple, isPhone, size } from './ui.js';
 
 const dialog = $('save-dialog');
 let stopper = null, done = null, url = null;
@@ -67,13 +67,16 @@ export async function saveDay({ date, title, clips }) {
     $('save-heading').textContent = '영상이 완성됐습니다';
     $('save-video').src = url;
     $('save-video').hidden = false;
+    const share = () => navigator.share({ files: [file] }).catch(() => {});
     say([
       `${clock(out.duration)}, ${out.width}×${out.height}, ${size(file.size)}`,
+      isApple && canSend ? '아래 버튼을 누르고 "비디오 저장"을 고르면 사진 앱에 들어갑니다.' : isPhone ? '갤러리의 다운로드(Download) 앨범에 저장됩니다.' : '',
       out.skipped ? `이 기기에서 읽을 수 없는 영상 ${out.skipped}개는 빠졌습니다.` : '',
     ], [
       button('닫기', () => dialog.close()),
-      isPhone ? button('보내기', () => navigator.share({ files: [file] }).catch(() => {}), true)
-        : h('a', { class: 'btn btn-primary', href: url, download: name }, '파일로 저장'),
+      canSend && isPhone && !isApple && button('보내기', share),
+      isApple && canSend ? button('사진 앱에 저장·보내기', share, true)
+        : h('a', { class: 'btn btn-primary', href: url, download: name }, isPhone ? '갤러리에 저장' : '파일로 저장'),
     ]);
   } catch (err) {
     if (err.name === 'AbortError') dialog.close();
