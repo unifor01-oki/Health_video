@@ -47,6 +47,17 @@ const moveDay = (ms, key) => {
   return +new Date(y, m - 1, d, t.getHours(), t.getMinutes(), t.getSeconds());
 };
 
+// 갤러리 선택기는 파일 이름과 수정일을 숨기고 "지금"을 알려 주는 일이 있다.
+// 넣은 시각과 거의 같은 날짜는 영상의 날짜가 아니라고 본다.
+const dateUnknown = c => (c.dateSource === 'modified' || c.dateSource === 'video') && Math.abs(c.takenAt - c.createdAt) < 30 * 60000;
+
+// 사용자가 정한 날짜로 바꾼다. 원래 시각을 몰랐으면 시각은 표시하지 않는다
+function setDate(c, key) {
+  if (c.dateSource === 'modified' || dateUnknown(c)) c.noTime = true;
+  c.dateSource = 'user';
+  c.takenAt = moveDay(c.takenAt, key);
+}
+
 function newId() {
   return [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join('');
 }
@@ -59,7 +70,7 @@ function thumbUrl(clip) {
 
 /* ---------- 동영상 추가 ---------- */
 
-async function addFiles(list) {
+async function addFiles(list, camera = false) {
   if (busy) return toast('지금 추가하는 영상이 끝난 뒤 다시 넣어 주세요');
   const all = [...list], files = all.filter(isVideo);
   if (!files.length) return toast('동영상 파일을 찾지 못했습니다');
@@ -79,7 +90,7 @@ async function addFiles(list) {
       const [{ date, source }, info] = [await detectDate(file), await inspect(file)];
       const clip = {
         id: newId(), name: file.name, size: file.size, type: file.type, fingerprint: print,
-        takenAt: +date, dateSource: source, ...info,
+        takenAt: +date, dateSource: camera ? 'camera' : source, ...info,
         createdAt: Date.now(), updatedAt: Date.now(), deleted: false,
       };
       const changed = placeInto(toDateKey(date), [clip]);
@@ -106,6 +117,7 @@ async function addFiles(list) {
   if (full) msg.push('저장 공간이 부족해 멈췄습니다. 공간을 비운 뒤 나머지를 다시 넣어 주세요');
   else if (failed) msg.push(`${failed}개는 읽지 못했습니다. 기기에 저장된 파일인지 확인해 주세요`);
   toast(msg.join('. '));
+  await askUnknown();
 }
 
 /* ---------- 화면: 목록 ---------- */
@@ -124,7 +136,7 @@ function renderList() {
     const items = clipsOn(date);
     const shown = items.slice(0, 6);
     const title = titles.get(date);
-    const unsure = items.filter(c => c.dateSource === 'modified').length;
+    const unsure = items.filter(c => c.dateSource === 'modified' || dateUnknown(c)).length;
     out.push(h('a', { class: 'day', href: `#/day/${date}` },
       h('div', { class: 'day-date' }, h('span', { class: 'ym' }, `${y}.${m}.`), h('b', {}, String(d)), h('span', {}, weekday(date))),
       h('div', { class: 'day-body' },
@@ -220,8 +232,8 @@ function clipRow(c, i, items, play) {
       picture(c), h('span', {}, clock(c.duration))),
     h('div', { class: 'clip-info' },
       h('b', {}, `${n}번째 영상`),
-      h('span', {}, c.dateSource === 'modified' ? '촬영 시각 모름' : timeOf(c.takenAt)),
-      c.dateSource === 'modified' ? h('em', {}, '날짜 확인 필요') : null,
+      h('span', {}, c.dateSource === 'modified' || c.noTime || dateUnknown(c) ? '시각 모름' : timeOf(c.takenAt)),
+      c.dateSource === 'modified' || dateUnknown(c) ? h('em', {}, '날짜 확인 필요') : null,
       c.texts?.length ? h('span', { class: 'has-text' }, `글자: ${c.texts[0].text}${c.texts.length > 1 ? ` 외 ${c.texts.length - 1}개` : ''}`) : null,
       c.width ? null : h('em', {}, '이 기기에서 재생 불가')),
     h('div', { class: 'clip-actions' },
@@ -300,6 +312,36 @@ function askDate({ heading, help, value, note }) {
   });
 }
 
+// 날짜를 알 수 없는 영상을 모아 한 번에 묻는다. "나중에"를 누른 영상은 다시 묻지 않는다.
+const askUnknown = guard(async () => {
+  const list = clips.filter(c => dateUnknown(c) && !c.asked).sort((a, b) => a.createdAt - b.createdAt);
+  if (!list.length || $('fresh-dialog').open) return;
+  const dlg = $('when-dialog');
+  $('when-text').textContent = `휴대폰이 영상 ${list.length}개의 원래 날짜를 알려 주지 않았습니다. 카카오톡에서 받은 날짜를 골라 주세요.`;
+  const inputs = list.map((c, i) => h('input', { type: 'date', min: '1990-01-01', max: '2099-12-31', 'aria-label': `${i + 1}번째 영상 날짜` }));
+  $('when-list').replaceChildren(...list.map((c, i) => h('li', {}, h('div', { class: 'pic' }, picture(c)), inputs[i])));
+  $('when-all').value = '';
+  $('when-all').oninput = e => { if (e.target.validity.valid && e.target.value) for (const x of inputs) x.value = e.target.value; };
+  dlg.returnValue = '';
+  dlg.showModal();
+  await new Promise(done => dlg.addEventListener('close', done, { once: true }));
+
+  const byDate = new Map();
+  list.forEach((c, i) => {
+    const key = dlg.returnValue === 'ok' ? inputs[i].value : '';
+    if (!key) { c.asked = true; return; }
+    setDate(c, key);
+    byDate.set(key, [...byDate.get(key) ?? [], c]);
+  });
+  const changed = new Set(list);
+  for (const [key, group] of byDate) for (const c of placeInto(key, group)) changed.add(c);
+  await db.save({ clips: [...changed] });
+  if (byDate.size === 1) go([...byDate.keys()][0]);
+  else if (byDate.size) go(null);
+  else await render();
+  if (byDate.size) toast('고른 날짜로 정리했습니다');
+});
+
 const existingNote = key => {
   const n = clipsOn(key).length;
   return n ? `${longDate(key)}에 이미 있는 영상 ${n}개와 합쳐집니다.` : '';
@@ -311,8 +353,7 @@ const changeClipDate = guard(async clip => {
   });
   if (!key) return;
   const from = clip.date;
-  clip.dateSource = 'user';
-  clip.takenAt = moveDay(clip.takenAt, key);
+  setDate(clip, key);
   const changed = key === from ? [clip] : placeInto(key, [clip]);
   await db.save({ clips: changed });
   await render();
@@ -325,7 +366,7 @@ const changeDayDate = guard(async date => {
     heading: '하루 전체 날짜 변경', help: `영상 ${items.length}개를 모두 고른 날짜로 옮깁니다.`, value: date, note: existingNote,
   });
   if (!key) return;
-  for (const c of items) { c.dateSource = 'user'; c.takenAt = moveDay(c.takenAt, key); }
+  for (const c of items) setDate(c, key);
   if (key === date) { await db.save({ clips: items }); return render(); }
   // 손으로 정한 순서를 지키며 옮긴다
   const title = titles.get(key) || titles.get(date) || '';
@@ -371,7 +412,7 @@ function offerFreshStart() {
   if (localStorage.getItem('fresh')) return;
   if (!clips.length) { localStorage.setItem('fresh', '1'); return; }
   $('fresh-text').textContent = `전에 넣은 영상 ${clips.length}개가 이 앱에 남아 있습니다. 모두 지우고 새로 시작할 수 있습니다. 갤러리와 파일에 있는 원본은 지워지지 않습니다.`;
-  $('fresh-keep').onclick = () => { localStorage.setItem('fresh', '1'); $('fresh-dialog').close(); };
+  $('fresh-keep').onclick = () => { localStorage.setItem('fresh', '1'); $('fresh-dialog').close(); askUnknown(); };
   $('fresh-go').onclick = e => { e.target.disabled = true; box.startOver(); };
   $('fresh-dialog').showModal();
 }
@@ -411,7 +452,9 @@ warnInApp();
 // 안드로이드는 요청한 형식에 따라 갤러리가 빠지거나 파일 탐색기가 빠지므로 먼저 묻는다.
 // 아이폰은 사진 보관함과 파일을 고르는 메뉴가 기본으로 나온다.
 const ACCEPT = $('picker').accept;
-function pick(accept, camera) {
+let camera = false;
+function pick(accept, shoot = false) {
+  camera = shoot;
   $('add-dialog').close();
   $('picker').accept = accept;
   $('picker').toggleAttribute('capture', Boolean(camera));
@@ -428,7 +471,7 @@ $('from-camera').onclick = () => pick('video/*', true);
 $('from-files').onclick = () => pick('');
 $('add-close').append(icon('close'));
 $('add-close').onclick = () => $('add-dialog').close();
-$('picker').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addFiles(f); };
+$('picker').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addFiles(f, camera); };
 
 let depth = 0;
 const hasFiles = e => e.dataTransfer?.types.includes('Files');
@@ -452,6 +495,7 @@ try {
   if (stale.length) await db.purge(stale);
   offerFreshStart();
   await receiveShared();
+  await askUnknown();
 } catch (err) {
   console.error(err);
   view.replaceChildren(h('section', { class: 'empty' },
