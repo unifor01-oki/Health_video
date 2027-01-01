@@ -5,7 +5,6 @@ import { openPlayer } from './player.js';
 import { editTexts } from './texts.js';
 import * as box from './box.js';
 import './menu.js';
-import { saveDay, saving } from './save.js';
 
 const view = $('view');
 let clips = [];          // 삭제되지 않은 영상
@@ -209,16 +208,13 @@ async function renderDay(date) {
           h('h1', {}, longDate(date)),
           h('button', { class: 'link', type: 'button', 'data-key': 'day-date', onclick: () => changeDayDate(date) }, '날짜 변경')),
         title,
-        dayButtons(date, items),
+        moreButton() || '',
         h('ol', { class: 'clips' }, items.map((c, i) => clipRow(c, i, items, play))))));
 }
 
-function dayButtons(date, items) {
-  const btn = (text, key, onclick) => h('button', { class: 'btn', type: 'button', 'data-key': key, onclick }, text);
-  return h('div', { class: 'day-save' },
-    btn('하나의 MP4로 저장', 'save', () => saveDay({ date, title: titles.get(date) ?? '', clips: items })),
-    isApple ? btn('사진 앱에서 여러 개 추가', 'more', chooseVideos) : null);
-}
+// 아이폰은 이 화면에서도 사진 앱의 영상을 한 번에 추가한다
+const moreButton = () => isApple && h('button', { class: 'btn day-more', type: 'button', 'data-key': 'more', onclick: chooseVideos }, '사진 앱에서 여러 개 추가');
+
 
 function clipRow(c, i, items, play) {
   const n = i + 1;
@@ -484,7 +480,7 @@ addEventListener('drop', e => {
   $('drop').hidden = true;
   addFiles(e.dataTransfer.files);
 });
-addEventListener('beforeunload', e => { if (busy || saving()) e.preventDefault(); });
+addEventListener('beforeunload', e => { if (busy) e.preventDefault(); });
 
 try {
   const all = await refresh();
