@@ -15,10 +15,28 @@ function openWindow(url) {
   if (!win) toast('브라우저가 새 창을 막았습니다. 주소창 옆에서 팝업을 허용해 주세요');
 }
 
+const message = (key, name) => `"${name}" 영상함입니다. 눌러서 열면 바로 쓸 수 있습니다.\n${box.link(key, name)}`;
+
+async function copy(text, done) {
+  try { await navigator.clipboard.writeText(text); menu.close(); toast(done); } catch { prompt('이 내용을 복사하세요', text); }
+}
+
+// 갤럭시용 앱은 카카오톡을 바로 열고, 휴대폰 브라우저는 공유 창을 연다.
+// PC 카카오톡은 웹에서 열 수 없어 붙여넣을 내용을 복사해 준다.
+async function shareKakao(key = box.id, name = box.name()) {
+  const text = message(key, name);
+  if (app) { if (!app.kakao?.(text)) app.send(text); return; }
+  if (!isPhone || !navigator.share) return copy(text, '복사했습니다. 카카오톡 대화창에 붙여넣기(Ctrl+V) 하세요');
+  try { await navigator.share({ text }); } catch (err) {
+    if (err.name !== 'AbortError') copy(text, '복사했습니다. 카카오톡 대화창에 붙여넣으세요');
+  }
+}
+
 function drawBoxes() {
   const list = box.others();
   $('box-list').replaceChildren(...list.map(([key, name]) => h('li', {},
     h('button', { class: 'box-open', type: 'button', onclick: () => openWindow(box.link(key, name)) }, name, h('span', {}, '새 창으로 열기')),
+    h('button', { class: 'link', type: 'button', 'aria-label': `${name} 카카오톡으로 공유`, onclick: () => shareKakao(key, name) }, '카톡 공유'),
     key ? h('button', {
       class: 'icon', type: 'button', 'aria-label': `${name} 삭제`, title: '삭제',
       onclick: () => {
@@ -74,6 +92,7 @@ $('shortcut').onclick = async () => {
   install = null;
   drawShortcut();
 };
+$('kakao').onclick = () => shareKakao();
 $('share').onclick = async () => {
   if (app) return app.send(`${box.name()}\n${box.link()}`);
   try {
