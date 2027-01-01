@@ -54,7 +54,7 @@ export function merge(localClips, localDays, states) {
   };
 }
 
-// 드라이브에 올릴 목록. 되돌리기를 기다리는 삭제는 아직 알리지 않는다.
+// 함께 보는 곳에 올릴 목록. 되돌리기를 기다리는 삭제는 아직 알리지 않는다.
 export const exportState = (clips, days) => ({
   version: 1,
   clips: clips.map(({ thumb, purged, ...c }) => purged

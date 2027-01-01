@@ -4,12 +4,9 @@ import { $, app, h, icon, isApple, isPhone, clock, size, weekday, longDate, time
 import { openPlayer } from './player.js';
 import { editTexts } from './texts.js';
 import * as box from './box.js';
-import { finishConnect, linked } from './auth.js';
 import { fetchMissing, isWorking, startCloud, touched } from './cloud.js';
+import { device } from './sync.js';
 import './menu.js';
-
-const returned = finishConnect(); // 구글 로그인에서 돌아온 경우 주소를 먼저 정리한다
-if (returned === 'leaving') await new Promise(() => {});
 
 const view = $('view');
 let clips = [];          // 삭제되지 않은 영상
@@ -168,7 +165,7 @@ function renderList() {
   const foot = h('p', { class: 'foot' });
   const here = clips.filter(c => local.has(c.id)), room = size(here.reduce((n, c) => n + c.size, 0));
   foot.textContent = here.length === clips.length ? `이 기기에 영상 ${clips.length}개, ${room}를 보관하고 있습니다.`
-    : `영상 ${clips.length}개 가운데 ${here.length}개가 이 기기에 있습니다. 나머지는 드라이브에서 받아 옵니다.`;
+    : `영상 ${clips.length}개 가운데 ${here.length}개가 이 기기에 있습니다. 나머지는 함께 보는 곳에서 받아 옵니다.`;
   view.replaceChildren(h('h1', { class: 'sr' }, '날짜별 영상'), ...out, foot);
 }
 
@@ -252,6 +249,9 @@ async function renderDay(date) {
 const moreButton = () => isApple && h('button', { class: 'btn day-more', type: 'button', 'data-key': 'more', onclick: chooseVideos }, '사진 앱에서 여러 개 추가');
 
 
+// 함께 보는 영상은 올린 사람과 영상함 주인만 지운다
+const mayRemove = c => !box.room() || !c.by || c.by === device || box.owner()?.at === box.room().at;
+
 function clipRow(c, i, items, play) {
   const n = i + 1;
   const btn = (name, label, onclick, disabled) => h('button', {
@@ -266,14 +266,14 @@ function clipRow(c, i, items, play) {
       h('span', {}, c.dateSource === 'modified' || c.noTime || dateUnknown(c) ? '시각 모름' : timeOf(c.takenAt)),
       c.dateSource === 'modified' || dateUnknown(c) ? h('em', {}, '날짜 확인 필요') : null,
       c.texts?.length ? h('span', { class: 'has-text' }, `글자: ${c.texts[0].text}${c.texts.length > 1 ? ` 외 ${c.texts.length - 1}개` : ''}`) : null,
-      local.has(c.id) ? null : h('span', {}, '드라이브에 있음'),
+      local.has(c.id) ? null : h('span', {}, '아직 받지 않음'),
       c.width ? null : h('em', {}, '이 기기에서 재생 불가')),
     h('div', { class: 'clip-actions' },
       btn('text', '글자 넣기', () => editClip(c), !c.width || !local.has(c.id)),
       btn('up', '위로', () => reorder(items, i, -1), i === 0),
       btn('down', '아래로', () => reorder(items, i, 1), i === items.length - 1),
       btn('calendar', '날짜 변경', () => changeClipDate(c)),
-      btn('trash', '삭제', () => remove(c))));
+      btn('trash', mayRemove(c) ? '삭제' : '삭제는 올린 사람만 할 수 있습니다', () => remove(c), !mayRemove(c))));
 }
 
 /* ---------- 편집 ---------- */
@@ -318,7 +318,7 @@ const remove = guard(async clip => {
   await db.save({ clips: [clip] });
   clips = clips.filter(c => c !== clip);
   await render();
-  toast(linked() ? '연결된 모든 기기의 앱에서 삭제합니다. 갤러리의 원본은 그대로입니다' : '앱에서 삭제했습니다. 기기의 원본은 그대로입니다', {
+  toast(box.room() ? '함께 보는 모두의 앱에서 삭제합니다. 갤러리의 원본은 그대로입니다' : '앱에서 삭제했습니다. 기기의 원본은 그대로입니다', {
     action: '되돌리기',
     run: guard(async () => {
       clip.deleted = false;
@@ -579,7 +579,7 @@ try {
   offerFreshStart();
   await receiveShared();
   await askUnknown();
-  startCloud({ returned, isBusy: () => busy, isOccupied: occupied, onChange: showChanges });
+  startCloud({ isBusy: () => busy, onChange: showChanges });
 } catch (err) {
   console.error(err);
   view.replaceChildren(h('section', { class: 'empty' },

@@ -1,15 +1,10 @@
 package oki.healthvideo;
 
-import android.accounts.Account;
-import android.accounts.AccountManager;
-import android.accounts.AccountManagerCallback;
-import android.accounts.OperationCanceledException;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ContentUris;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.content.pm.ShortcutInfo;
 import android.content.pm.ShortcutManager;
 import android.database.Cursor;
@@ -39,14 +34,12 @@ import java.util.Map;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** 웹앱을 그대로 보여 주고, 웹이 할 수 없는 일(삼성 갤러리 열기, 원래 날짜 읽기, 구글 계정 연결)만 맡는다. */
+/** 웹앱을 그대로 보여 주고, 웹이 할 수 없는 일(삼성 갤러리 열기, 원래 날짜 읽기)만 맡는다. */
 public class MainActivity extends Activity {
   static final String HOME = "https://unifor01-oki.github.io/Health_video/";
   static final String SHARED = "https://shared.health-video.invalid/";
   static final String GALLERY = "com.sec.android.gallery3d";
-  static final int PICK = 1, ACCOUNT = 2;
-  static final String GOOGLE = "com.google";
-  static final String DRIVE = "oauth2:https://www.googleapis.com/auth/drive.file"; // 이 앱이 만든 파일만
+  static final int PICK = 1;
 
   private FrameLayout root;
   private WebView web;
@@ -145,13 +138,6 @@ public class MainActivity extends Activity {
 
   @Override protected void onActivityResult(int request, int result, Intent data) {
     super.onActivityResult(request, result, data);
-    if (request == ACCOUNT) {
-      String name = result == RESULT_OK && data != null ? data.getStringExtra(AccountManager.KEY_ACCOUNT_NAME) : null;
-      if (name == null) { tell(null, "cancel"); return; }
-      prefs().edit().putString("account", name).apply();
-      askToken(name, true);
-      return;
-    }
     if (request != PICK) return;
     List<Uri> uris = new ArrayList<>();
     if (result == RESULT_OK && data != null) {
@@ -214,38 +200,6 @@ public class MainActivity extends Activity {
     return 0;
   }
 
-  /* ---------- 구글 드라이브 연결: 휴대폰에 등록된 계정으로 1시간짜리 권한을 받는다 ---------- */
-
-  private SharedPreferences prefs() { return getSharedPreferences("drive", MODE_PRIVATE); }
-
-  private void askToken(String name, boolean interactive) {
-    Account account = new Account(name, GOOGLE);
-    AccountManagerCallback<Bundle> done = f -> {
-      try {
-        String token = f.getResult().getString(AccountManager.KEY_AUTHTOKEN);
-        tell(token, token == null ? "consent" : null);
-      } catch (OperationCanceledException e) {
-        tell(null, "cancel");
-      } catch (java.io.IOException e) {
-        tell(null, "network");
-      } catch (Exception e) {
-        tell(null, String.valueOf(e.getMessage()));
-      }
-    };
-    AccountManager m = AccountManager.get(this);
-    try {
-      if (interactive) m.getAuthToken(account, DRIVE, null, this, done, null);
-      else m.getAuthToken(account, DRIVE, null, false, done, null);
-    } catch (RuntimeException e) { tell(null, String.valueOf(e.getMessage())); }
-  }
-
-  private void tell(String token, String error) {
-    try {
-      String detail = new JSONObject().put("token", token).put("error", error).toString();
-      web.evaluateJavascript("dispatchEvent(new CustomEvent('healthapp-token',{detail:" + detail + "}))", null);
-    } catch (org.json.JSONException e) { throw new IllegalStateException(e); }
-  }
-
   /* ---------- 웹에서 부르는 기능 ---------- */
 
   private class Bridge {
@@ -258,21 +212,6 @@ public class MainActivity extends Activity {
     }
     @JavascriptInterface public void sharedDone() { synchronized (shared) { shared.clear(); } }
 
-    /** 드라이브 권한을 healthapp-token 이벤트로 돌려준다. ask 면 계정부터 고른다. stale 은 구글이 거절한 권한. */
-    @JavascriptInterface public void driveToken(boolean ask, String stale) {
-      runOnUiThread(() -> {
-        if (!stale.isEmpty()) AccountManager.get(MainActivity.this).invalidateAuthToken(GOOGLE, stale);
-        String name = prefs().getString("account", null);
-        if (!ask) {
-          if (name == null) tell(null, "none"); else askToken(name, false);
-          return;
-        }
-        try {
-          startActivityForResult(AccountManager.newChooseAccountIntent(name == null ? null : new Account(name, GOOGLE), null, new String[] {GOOGLE}, null, null, null, null), ACCOUNT);
-        } catch (ActivityNotFoundException e) { tell(null, "no account picker"); }
-      });
-    }
-    @JavascriptInterface public void driveForget() { prefs().edit().clear().apply(); }
     /** 카카오톡의 친구 고르기 화면을 바로 연다. 카카오톡이 없으면 false */
     @JavascriptInterface public boolean kakao(String text) {
       try {

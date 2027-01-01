@@ -95,14 +95,9 @@
   <section>
     <label for="box-name">이 영상함의 이름</label>
     <input id="box-name" type="text" maxlength="40" autocomplete="off" enterkeyhint="done">
-    <p>받은 사람은 같은 이름의 빈 영상함으로 시작합니다. 내 영상은 전달되지 않습니다.</p>
+    <p>함께 보고 올리거나, 이름만 같은 빈 영상함을 보낼 수 있습니다.</p>
     <button class="btn" type="button" id="kakao">카카오톡으로 공유</button>
     <button class="link" type="button" id="share">다른 방법으로 링크 보내기</button>
-  </section>
-  <section>
-    <h3>휴대폰과 PC 맞추기</h3>
-    <p>같은 구글 계정을 연결한 기기끼리 영상, 날짜, 제목이 자동으로 같아집니다.</p>
-    <button class="btn" type="button" id="cloud-menu">구글 드라이브 연결</button>
   </section>
   <section>
     <h3>바로가기</h3>
@@ -117,18 +112,42 @@
       <button class="btn btn-primary" type="submit">새 영상함 만들기</button>
     </form>
     <ul class="boxes" id="box-list"></ul>
+    <form class="row" id="got-link" hidden>
+      <input id="got-url" type="url" required autocomplete="off" aria-label="받은 링크" placeholder="받은 링크 붙여넣기">
+      <button class="btn" type="submit">열기</button>
+    </form>
+  </section>
+  <section id="own-section" hidden>
+    <h3>내 휴대폰과 PC</h3>
+    <p>이 링크를 내 다른 기기에서 열면 함께 보는 영상함을 그 기기에서도 관리합니다. 카카오톡의 나와의 채팅으로만 보내고 다른 사람에게는 보내지 마세요.</p>
+    <button class="btn" type="button" id="own-link">내 기기 연결 링크</button>
   </section>
   <section>
     <h3>처음부터 다시 시작</h3>
-    <p>이 기기의 앱에 넣은 영상, 제목, 글자를 모두 지웁니다. 구글 드라이브에 있는 것은 그대로입니다.</p>
+    <p>이 기기의 앱에 넣은 영상, 제목, 글자를 모두 지웁니다. 함께 보는 곳에 올린 영상은 그대로입니다.</p>
     <button class="btn" type="button" id="reset">모두 삭제</button>
   </section>
   <p class="hint">버전 2027.01.01-14</p>
 </dialog>
 
+<dialog class="sheet" id="share-dialog" aria-labelledby="share-heading">
+  <div class="sheet-head">
+    <h2 id="share-heading"></h2>
+    <button class="icon" type="button" id="share-close" aria-label="닫기"></button>
+  </div>
+  <p id="share-text" role="status"></p>
+  <div id="share-choices">
+    <button class="choice" type="button" id="share-together"><b>함께 보고 올리기</b><span id="together-help"></span></button>
+    <button class="choice" type="button" id="share-empty"><b>빈 영상함 보내기</b><span>이름만 같은 새 영상함입니다. 내 영상은 보이지 않고 각자 따로 씁니다.</span></button>
+  </div>
+  <div class="sheet-actions" id="share-ready" hidden>
+    <button class="btn btn-primary" type="button" id="share-send"></button>
+  </div>
+</dialog>
+
 <dialog class="sheet" id="cloud-dialog" aria-labelledby="cloud-heading">
   <div class="sheet-head">
-    <h2 id="cloud-heading">구글 드라이브</h2>
+    <h2 id="cloud-heading">함께 보는 영상함</h2>
     <button class="icon" type="button" id="cloud-close" aria-label="닫기"></button>
   </div>
   <div id="cloud-body" aria-live="polite"></div>
