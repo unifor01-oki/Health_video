@@ -14,15 +14,44 @@ export const dbName = id ? `Health_video:${id}` : 'Health_video';
 const read = () => { try { return JSON.parse(localStorage.getItem('boxes')) ?? {}; } catch { return {}; } };
 const write = boxes => localStorage.setItem('boxes', JSON.stringify(boxes));
 
+// 이름을 마지막으로 바꾼 시각과, 이 기기에서 지운 영상함. 드라이브로 이름을 맞출 때 쓴다(sync.js).
+const note = key => ({
+  get: () => { try { return JSON.parse(localStorage.getItem(key)) ?? {}; } catch { return {}; } },
+  set: v => localStorage.setItem(key, JSON.stringify(v)),
+});
+const named = note('boxes.named'), gone = note('boxes.gone');
+const stamps = named.get;
+
 const first = read();
 if (!first[id]) write({ ...first, [id]: clean(params.get('name') ?? '') || (id ? '새 영상함' : DEFAULT_NAME) });
 
 export const name = () => read()[id] ?? DEFAULT_NAME;
+export const namedAt = () => stamps()[id] ?? 0;
 export const others = () => Object.entries({ '': DEFAULT_NAME, ...read() }).filter(([k]) => k !== id);
 
 export function rename(value) {
   write({ ...read(), [id]: clean(value) || (id ? '새 영상함' : DEFAULT_NAME) });
+  named.set({ ...named.get(), [id]: Date.now() });
   apply();
+}
+
+// 다른 기기에서 만든 영상함과 바꾼 이름을 받아들인다. 바뀐 것이 있으면 true
+export function learn(list) {
+  const boxes = read(), times = named.get(), hidden = gone.get();
+  let changed = false;
+  for (const b of list) {
+    if (b.id && !/^[a-z0-9]{4,24}$/.test(b.id)) continue;
+    const label = clean(String(b.name ?? ''));
+    if (!label || (b.id !== id && hidden[b.id])) continue;
+    if (b.id in boxes && b.at <= (times[b.id] ?? 0)) continue;
+    changed ||= boxes[b.id] !== label;
+    boxes[b.id] = label;
+    times[b.id] = b.at;
+  }
+  write(boxes);
+  named.set(times);
+  if (changed) apply();
+  return changed;
 }
 
 export function link(box = id, label = name()) {
@@ -43,6 +72,7 @@ export function remove(key) {
   const boxes = read();
   delete boxes[key];
   write(boxes);
+  gone.set({ ...gone.get(), [key]: true });
   indexedDB.deleteDatabase(`Health_video:${key}`);
 }
 
@@ -60,7 +90,8 @@ export async function startOver() {
     const dir = await navigator.storage.getDirectory();
     for await (const [name] of dir.entries()) if (name.startsWith('export-')) await dir.removeEntry(name);
   } catch { /* 임시 저장소가 없는 기기 */ }
-  localStorage.removeItem('boxes');
+  // 드라이브에 있는 사본이 곧바로 다시 내려오지 않도록 연결도 끊는다
+  for (const k of Object.keys(localStorage)) if (k.startsWith('boxes') || k.startsWith('drive.')) localStorage.removeItem(k);
   localStorage.setItem('adopted', '1');
   localStorage.setItem('fresh', '1');
   location.replace(new URL('./', document.baseURI).href);

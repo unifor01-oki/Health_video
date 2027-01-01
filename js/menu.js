@@ -22,7 +22,7 @@ function drawBoxes() {
     key ? h('button', {
       class: 'icon', type: 'button', 'aria-label': `${name} 삭제`, title: '삭제',
       onclick: () => {
-        if (!confirm(`"${name}" 영상함과 그 안의 영상, 제목, 글자를 모두 삭제할까요?\n되돌릴 수 없습니다. 기기에 있는 원본 영상은 그대로입니다.`)) return;
+        if (!confirm(`"${name}" 영상함과 그 안의 영상, 제목, 글자를 모두 삭제할까요?\n되돌릴 수 없습니다. 갤러리의 원본과 구글 드라이브에 있는 것은 그대로입니다.`)) return;
         box.remove(key);
         drawBoxes();
       },
@@ -66,7 +66,7 @@ $('new-box').onsubmit = e => {
   drawBoxes();
 };
 $('reset').onclick = () => {
-  if (confirm('모든 영상함의 영상, 제목, 글자를 지우고 처음부터 시작할까요?\n되돌릴 수 없습니다. 갤러리와 파일에 있는 원본 영상은 그대로입니다.')) box.startOver();
+  if (confirm('모든 영상함의 영상, 제목, 글자를 지우고 처음부터 시작할까요?\n되돌릴 수 없습니다. 갤러리의 원본과 구글 드라이브에 있는 것은 그대로이며, 드라이브 연결은 해제됩니다.')) box.startOver();
 };
 $('shortcut').onclick = async () => {
   if (app) { if (!app.pin(box.name(), box.link())) toast('이 휴대폰에서는 바로가기를 만들 수 없습니다'); return; }

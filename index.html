@@ -18,6 +18,7 @@
 <body>
 <header class="bar">
   <a class="brand" id="brand" href="#/">Health_video by oki</a>
+  <button class="btn cloud" id="cloud" type="button" hidden></button>
   <button class="btn btn-primary" id="add" type="button" aria-label="동영상 추가"><span class="wide">동영상 </span>추가</button>
   <button class="icon" id="menu" type="button" aria-label="메뉴" title="메뉴"></button>
   <input id="picker" type="file" accept="video/*,.mp4,.mov,.m4v,.webm,.3gp" multiple hidden>
@@ -94,6 +95,11 @@
     <button class="link" type="button" id="share">이 이름으로 링크 보내기</button>
   </section>
   <section>
+    <h3>휴대폰과 PC 맞추기</h3>
+    <p>같은 구글 계정을 연결한 기기끼리 영상, 날짜, 제목이 자동으로 같아집니다.</p>
+    <button class="btn" type="button" id="cloud-menu">구글 드라이브 연결</button>
+  </section>
+  <section>
     <h3>바로가기</h3>
     <p id="shortcut-help"></p>
     <button class="btn" type="button" id="shortcut" hidden>바탕화면에 바로가기 만들기</button>
@@ -109,10 +115,20 @@
   </section>
   <section>
     <h3>처음부터 다시 시작</h3>
-    <p>이 기기의 앱에 넣은 영상, 제목, 글자를 모두 지웁니다.</p>
+    <p>이 기기의 앱에 넣은 영상, 제목, 글자를 모두 지웁니다. 구글 드라이브에 있는 것은 그대로입니다.</p>
     <button class="btn" type="button" id="reset">모두 삭제</button>
   </section>
-  <p class="hint">버전 2027.01.01-12</p>
+  <p class="hint">버전 2027.01.01-13</p>
+</dialog>
+
+<dialog class="sheet" id="cloud-dialog" aria-labelledby="cloud-heading">
+  <div class="sheet-head">
+    <h2 id="cloud-heading">구글 드라이브</h2>
+    <button class="icon" type="button" id="cloud-close" aria-label="닫기"></button>
+  </div>
+  <div id="cloud-body" aria-live="polite"></div>
+  <div class="bar-line" id="cloud-bar" hidden></div>
+  <div class="sheet-actions" id="cloud-actions"></div>
 </dialog>
 
 <dialog class="editor" id="editor" aria-label="영상에 글자 넣기">

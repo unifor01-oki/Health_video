@@ -59,6 +59,13 @@ em { font-style: normal; color: var(--accent); }
 }
 .brand { font: 700 23px/44px var(--serif); margin-right: auto; padding-right: 16px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #menu { margin: 0 -10px 0 6px; color: var(--text); }
+/* 드라이브 */
+.cloud { display: flex; align-items: center; gap: 8px; margin-right: 10px; padding: 0 16px 0 12px; font-variant-numeric: tabular-nums; }
+.cloud[hidden] { display: none; }
+.cloud svg { width: 21px; height: 21px; color: var(--muted); }
+.cloud.alert, .cloud.alert svg { color: var(--accent); }
+.bar-line { height: 5px; margin-top: 20px; border-radius: 3px; overflow: hidden; background: var(--raised); }
+.bar-line::after { content: ''; display: block; height: 100%; background: var(--accent); transform: scaleX(var(--part)); transform-origin: left; transition: transform .3s; }
 main { max-width: 1320px; margin: 0 auto; padding: 0 var(--gutter) 120px; }
 
 /* 처음 화면 */
@@ -256,6 +263,8 @@ a.btn { display: inline-grid; place-items: center; }
   .brand { font-size: 20px; }
   .wide { display: none; }
   .bar .btn { padding: 0 14px; }
+  .bar .cloud { margin-right: 6px; padding: 0 10px; }
+  .bar .cloud span { display: none; }
   .sheet-actions .btn { flex: 1 1 auto; }
   .month { margin-top: 32px; }
   .day { padding: 20px 0; }
