@@ -1,8 +1,7 @@
 import * as db from './db.js';
-import { detectDate, fingerprint, inspect, isVideo, toDateKey } from './media.js';
-import { $, h, icon, isApple, isPhone, clock, size, weekday, longDate, timeOf, toast } from './ui.js';
+import { dateFromName, detectDate, fingerprint, inspect, isVideo, toDateKey } from './media.js';
+import { $, app, h, icon, isApple, isPhone, clock, size, weekday, longDate, timeOf, toast } from './ui.js';
 import { openPlayer } from './player.js';
-import { canBrowse, openGallery } from './gallery.js';
 import { editTexts } from './texts.js';
 import * as box from './box.js';
 import './menu.js';
@@ -70,7 +69,7 @@ function thumbUrl(clip) {
 
 /* ---------- 동영상 추가 ---------- */
 
-// dates: 날짜별 갤러리가 이미 알아낸 날짜 (파일 → { date, source })
+// dates: 갤럭시용 앱이 갤러리에서 읽어 온 날짜 (파일 → { date, source })
 async function addFiles(list, { camera = false, dates: given } = {}) {
   if (busy) return toast('지금 추가하는 영상이 끝난 뒤 다시 넣어 주세요');
   const all = [...list], files = all.filter(isVideo);
@@ -426,6 +425,7 @@ function offerFreshStart() {
 
 // 카카오톡 같은 앱 안의 브라우저는 저장소가 따로라 설치한 앱에서 영상이 보이지 않는다
 function warnInApp() {
+  if (app) return;
   const ua = navigator.userAgent, kakao = /KAKAOTALK/i.test(ua);
   if (!kakao && !/NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|; wv\)/.test(ua)) return;
   $('inapp').hidden = false;
@@ -436,6 +436,7 @@ function warnInApp() {
 
 // 갤러리 등에서 공유로 보낸 영상. sw.js 가 받아 둔 것을 꺼내 넣는다.
 async function receiveShared() {
+  if (app) return receiveFromApp();
   if (!box.shared || !globalThis.caches) return;
   const inbox = await caches.open('Health_video-inbox');
   const files = [], keys = await inbox.keys();
@@ -450,6 +451,28 @@ async function receiveShared() {
   else toast('공유한 영상을 받지 못했습니다. 동영상 추가를 눌러 골라 주세요');
   for (const key of keys) await inbox.delete(key);
 }
+
+async function receiveFromApp() {
+  const list = JSON.parse(app.shared());
+  if (!list.length) return;
+  for (const d of document.querySelectorAll('dialog[open]')) d.close();
+  const dates = new Map();
+  try {
+    for (const [i, x] of list.entries()) {
+      toast(`공유한 영상 ${list.length}개를 받고 있습니다`, { progress: i / list.length, hold: true });
+      const res = await fetch(`https://shared.health-video.invalid/${i}?${Date.now()}`);
+      if (!res.ok) throw new Error(`${x.name} ${res.status}`);
+      const file = new File([await res.blob()], x.name, { type: x.type, lastModified: x.date || Date.now() });
+      dates.set(file, x.date ? { date: new Date(x.date), source: 'gallery' } : null);
+    }
+    app.sharedDone();
+  } catch (err) {
+    console.error(err);
+    return toast('공유한 영상을 받지 못했습니다. 추가를 눌러 갤러리에서 골라 주세요');
+  }
+  await addFiles([...dates.keys()], { dates });
+}
+if (app) addEventListener('healthapp-shared', () => receiveFromApp());
 
 /* ---------- 시작 ---------- */
 
@@ -473,19 +496,23 @@ function chooseVideos() {
   else pick(isApple ? 'video/*' : ACCEPT);
 }
 $('add').onclick = chooseVideos;
-$('from-gallery').onclick = async () => {
-  if (!canBrowse) return pick('video/*');
-  $('add-dialog').close();
-  const have = new Set(clips.filter(c => !['modified', 'video'].includes(c.dateSource)).map(c => `${c.name}|${c.size}`));
-  const picked = await openGallery(x => have.has(x.key));
-  if (picked.length) addFiles(picked.map(x => x.file), { dates: new Map(picked.map(x => [x.file, x])) });
-};
-if (!canBrowse) $('gallery-help').textContent = '이 브라우저는 날짜별로 보여 주지 못합니다. 크롬 앱에서 열면 날짜별로 나옵니다.';
+$('from-gallery').onclick = () => pick('video/*');
+if (!app) $('gallery-help').textContent = '갤럭시용 앱에서는 삼성 갤러리가 바로 열리고 날짜도 그대로 저장됩니다.';
+indexedDB.deleteDatabase('Health_video-folders'); // 없앤 폴더 연결 기능이 남긴 기록
 $('from-camera').onclick = () => pick('video/*', true);
 $('from-files').onclick = () => pick('');
 $('add-close').append(icon('close'));
 $('add-close').onclick = () => $('add-dialog').close();
-$('picker').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addFiles(f, { camera }); };
+$('picker').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addFiles(f, { camera, dates: app && !camera && toldDates(f) }); };
+
+// 앱이 고른 순서대로 알려 준 날짜를 파일과 짝짓는다. 파일 목록에서 고른 것은 이름의 날짜가 먼저다.
+function toldDates(files) {
+  const list = JSON.parse(app.picked());
+  if (list.length !== files.length) return null;
+  const gallery = $('picker').accept === 'video/*';
+  return new Map(files.flatMap((f, i) => list[i].date && (gallery || !dateFromName(f.name))
+    ? [[f, { date: new Date(list[i].date), source: 'gallery' }]] : []));
+}
 
 let depth = 0;
 const hasFiles = e => e.dataTransfer?.types.includes('Files');
