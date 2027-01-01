@@ -76,7 +76,7 @@ async function draw(cell) {
   }
   const { src, duration } = pictures.get(key);
   if (src) cell.prepend(h('img', { src, alt: '' }));
-  if (duration) cell.append(h('span', { class: 'g-time' }, clock(duration)));
+  if (duration) cell.append(h('span', { class: 'g-time' }, icon('play'), clock(duration)));
 }
 
 function count() {
@@ -102,7 +102,7 @@ function section(key, list) {
   });
   const free = list.filter(x => !isAdded(x));
   return h('section', { class: 'g-day', 'data-date': key },
-    h('div', { class: 'g-head' }, h('h3', {}, key ? longDate(key) : '날짜를 알 수 없는 영상'),
+    h('div', { class: 'g-head' }, h('h3', {}, key ? longDate(key).replace(/ \S+요일$/, '') : '날짜를 알 수 없는 영상'),
       free.length ? h('button', {
         class: 'link', type: 'button',
         onclick: () => { const on = !free.every(x => chosen.has(x)); for (const x of free) on ? chosen.add(x) : chosen.delete(x); count(); },
