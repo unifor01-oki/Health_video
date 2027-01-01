@@ -156,7 +156,8 @@ a.btn { display: inline-grid; place-items: center; }
 .row input { min-width: 0; }
 .row .btn { min-height: 52px; margin-top: 10px !important; }
 .boxes { list-style: none; margin-top: 10px; padding: 0; }
-.boxes li { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
+.boxes li { gap: 4px; display: flex; align-items: center; border-bottom: 1px solid var(--line); }
+#kakao { margin-right: 14px; }
 .boxes li:last-child { border: 0; }
 .box-open { flex: 1; min-width: 0; min-height: 52px; padding: 6px 0; text-align: left; font-weight: 600; }
 .box-open span { display: block; font-weight: 400; font-size: 14px; color: var(--accent); }

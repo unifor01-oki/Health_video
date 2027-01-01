@@ -212,6 +212,14 @@ public class MainActivity extends Activity {
     }
     @JavascriptInterface public void sharedDone() { synchronized (shared) { shared.clear(); } }
 
+    /** 카카오톡의 친구 고르기 화면을 바로 연다. 카카오톡이 없으면 false */
+    @JavascriptInterface public boolean kakao(String text) {
+      try {
+        startActivity(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text).setPackage("com.kakao.talk"));
+        return true;
+      } catch (ActivityNotFoundException e) { return false; }
+    }
+
     @JavascriptInterface public void send(String text) {
       startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null));
     }
