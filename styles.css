@@ -143,6 +143,11 @@ main { max-width: 1320px; margin: 0 auto; padding: 0 var(--gutter) 120px; }
 .sheet input { width: 100%; min-height: 52px; margin-top: 20px; padding: 0 14px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); font-size: 18px; }
 .sheet .note { min-height: 26px; color: var(--accent); font-size: 15px; }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; margin: -8px -10px 4px 0; }
+.bar-line { height: 5px; margin-top: 20px; border-radius: 3px; overflow: hidden; background: var(--raised); }
+.bar-line::after { content: ''; display: block; height: 100%; background: var(--accent); transform: scaleX(var(--part)); transform-origin: left; transition: transform .2s; }
+#save-video { display: block; width: 100%; max-height: 46dvh; margin-top: 16px; border-radius: 4px; background: #000; }
+a.btn { display: inline-grid; place-items: center; }
+.day-save { margin-top: 16px; }
 .sheet-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 16px; }
 
 .sheet { max-height: calc(100dvh - 32px); overflow-y: auto; }

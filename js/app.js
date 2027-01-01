@@ -5,6 +5,7 @@ import { openPlayer } from './player.js';
 import { editTexts } from './texts.js';
 import * as box from './box.js';
 import './menu.js';
+import { saveDay, saving } from './save.js';
 
 const view = $('view');
 let clips = [];          // 삭제되지 않은 영상
@@ -196,6 +197,7 @@ async function renderDay(date) {
           h('h1', {}, longDate(date)),
           h('button', { class: 'link', type: 'button', 'data-key': 'day-date', onclick: () => changeDayDate(date) }, '날짜 변경')),
         title,
+        h('button', { class: 'btn day-save', type: 'button', 'data-key': 'save', onclick: () => saveDay({ date, title: titles.get(date) ?? '', clips: items }) }, '하나의 MP4로 저장'),
         h('ol', { class: 'clips' }, items.map((c, i) => clipRow(c, i, items, play))))));
 }
 
@@ -375,7 +377,7 @@ addEventListener('drop', e => {
   $('drop').hidden = true;
   addFiles(e.dataTransfer.files);
 });
-addEventListener('beforeunload', e => { if (busy) e.preventDefault(); });
+addEventListener('beforeunload', e => { if (busy || saving()) e.preventDefault(); });
 
 try {
   const all = await refresh();

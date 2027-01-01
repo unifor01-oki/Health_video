@@ -18,10 +18,13 @@
 ## 구조
 - `js/app.js` 화면과 편집, `js/player.js` 이어보기, `js/texts.js` 글자 표시와 편집기
 - `js/box.js` 영상함 이름과 구분, `js/menu.js` 메뉴와 바로가기
+- `js/render.js` MP4 합치기와 글자 새기기, `js/save.js` 저장 창
 - `js/media.js` 날짜 인식, 길이·썸네일 추출, `js/db.js` 저장
 - `sw.js` 인터넷 없이 열기, `server.mjs` 로컬 서버
 
 ## 주의
 영상은 브라우저 안에만 보관된다. 브라우저 데이터를 지우면 사라지므로 원본을 지우지 않는다.
+
+라이브러리: Mediabunny, @mediabunny/aac-encoder 1.66.8 (MPL-2.0, `js/vendor/`). aac-encoder.js는 불러오는 경로만 `./mediabunny.js`로 바꿨다. 원본: https://github.com/Vanilagy/mediabunny
 
 글꼴: Gowun Batang, Pretendard (SIL OFL 1.1, 각 폴더에 라이선스 포함)
