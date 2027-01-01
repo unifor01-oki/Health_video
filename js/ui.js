@@ -1,5 +1,7 @@
 // 작은 화면 도구 모음
 
+export const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
 export const $ = id => document.getElementById(id);
 
 // h('button', { class: 'btn', onclick }, '글자', 자식요소) — 글자는 항상 안전하게 텍스트로 들어간다

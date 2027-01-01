@@ -5,6 +5,7 @@
 const DEFAULT_NAME = 'Health_video by oki';
 const params = new URLSearchParams(location.search);
 const asked = params.get('box') ?? '';
+export const shared = params.has('shared'); // 다른 앱에서 공유로 열림
 const clean = s => s.replace(/\s+/g, ' ').trim().slice(0, 40);
 
 export const id = /^[a-z0-9]{4,24}$/.test(asked) ? asked : '';
@@ -59,6 +60,10 @@ export function apply() {
     name: label, short_name: label, lang: 'ko', display: 'standalone',
     id: abs(id ? `./?box=${id}` : './'), start_url: link(), scope: abs('./'),
     background_color: '#f3eeec', theme_color: '#f3eeec',
+    share_target: {
+      action: abs(`./share${id ? `?box=${id}` : ''}`), method: 'POST', enctype: 'multipart/form-data',
+      params: { files: [{ name: 'videos', accept: ['video/*'] }] },
+    },
     icons: [icon(192), icon(512), icon(512, { purpose: 'maskable' })],
   };
   document.querySelector('link[rel="manifest"]').href = `data:application/manifest+json,${encodeURIComponent(JSON.stringify(manifest))}`;

@@ -1,12 +1,11 @@
 // 메뉴: 이름 바꾸기, 새 영상함, 바로가기, 링크 보내기
 
 import * as box from './box.js';
-import { $, h, icon, toast } from './ui.js';
+import { $, h, icon, isApple, toast } from './ui.js';
 
 const menu = $('menu-dialog');
 let install = null; // 크롬이 주는 설치 기능
 
-const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
 function openWindow(url) {
@@ -35,7 +34,7 @@ function drawShortcut() {
   button.hidden = installed() || !install;
   if (installed()) help.textContent = '바로가기로 열려 있습니다.';
   else if (install) help.textContent = '아이콘을 눌러 앱처럼 바로 엽니다.';
-  else if (ios) help.textContent = '사파리 아래쪽의 공유 버튼을 누르고 "홈 화면에 추가"를 고르세요. 영상은 추가한 아이콘으로 연 뒤에 넣으세요.';
+  else if (isApple) help.textContent = '사파리 아래쪽의 공유 버튼을 누르고 "홈 화면에 추가"를 고르세요. 영상은 추가한 아이콘으로 연 뒤에 넣으세요.';
   else help.textContent = '브라우저 메뉴(⋮)에서 "홈 화면에 추가" 또는 "앱 설치"를 고르세요. 이미 만들었다면 메뉴에 나오지 않습니다.';
 }
 

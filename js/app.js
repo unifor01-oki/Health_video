@@ -1,6 +1,6 @@
 import * as db from './db.js';
 import { detectDate, fingerprint, inspect, isVideo, toDateKey } from './media.js';
-import { $, h, icon, clock, size, weekday, longDate, timeOf, toast } from './ui.js';
+import { $, h, icon, isApple, clock, size, weekday, longDate, timeOf, toast } from './ui.js';
 import { openPlayer } from './player.js';
 import { editTexts } from './texts.js';
 import * as box from './box.js';
@@ -144,7 +144,7 @@ function renderEmpty() {
   view.replaceChildren(h('section', { class: 'empty' },
     h('h1', {}, '흩어진 영상을', h('br'), '하루 한 편으로'),
     h('p', {}, '카카오톡에서 저장한 동영상을 고르면 날짜별로 나누어 이어서 보여 드립니다. 영상은 이 기기에만 보관됩니다.'),
-    h('button', { class: 'btn btn-primary btn-large', type: 'button', onclick: () => $('picker').click() }, '동영상 고르기'),
+    h('button', { class: 'btn btn-primary btn-large', type: 'button', onclick: () => chooseVideos() }, '동영상 고르기'),
     h('p', { class: 'hint' }, '여러 개를 한 번에 고르거나 이 화면으로 끌어다 놓을 수 있습니다.')));
 }
 
@@ -358,11 +358,47 @@ addEventListener('hashchange', async () => {
   view.focus({ preventScroll: true });
 });
 
+// 갤러리 등에서 공유로 보낸 영상. sw.js 가 받아 둔 것을 꺼내 넣는다.
+async function receiveShared() {
+  if (!box.shared || !globalThis.caches) return;
+  const inbox = await caches.open('Health_video-inbox');
+  const files = [], keys = await inbox.keys();
+  for (const key of keys) {
+    const res = await inbox.match(key);
+    const blob = await res.blob();
+    files.push(new File([blob], decodeURIComponent(res.headers.get('X-Name')), {
+      type: res.headers.get('Content-Type'), lastModified: Number(res.headers.get('X-Modified')),
+    }));
+  }
+  if (files.length) await addFiles(files);
+  else toast('공유한 영상을 받지 못했습니다. 동영상 추가를 눌러 골라 주세요');
+  for (const key of keys) await inbox.delete(key);
+}
+
 /* ---------- 시작 ---------- */
 
 box.apply();
 
-$('add').onclick = () => $('picker').click();
+// 안드로이드는 요청한 형식에 따라 갤러리가 빠지거나 파일 탐색기가 빠지므로 먼저 묻는다.
+// 아이폰은 사진 보관함과 파일을 고르는 메뉴가 기본으로 나온다.
+const ACCEPT = $('picker').accept;
+function pick(accept, camera) {
+  $('add-dialog').close();
+  $('picker').accept = accept;
+  $('picker').toggleAttribute('capture', Boolean(camera));
+  $('picker').multiple = !camera;
+  $('picker').click();
+}
+function chooseVideos() {
+  if (!isApple && matchMedia('(hover: none) and (pointer: coarse)').matches) $('add-dialog').showModal();
+  else pick(isApple ? 'video/*' : ACCEPT);
+}
+$('add').onclick = chooseVideos;
+$('from-gallery').onclick = () => pick('video/*');
+$('from-camera').onclick = () => pick('video/*', true);
+$('from-files').onclick = () => pick('');
+$('add-close').append(icon('close'));
+$('add-close').onclick = () => $('add-dialog').close();
 $('picker').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addFiles(f); };
 
 let depth = 0;
@@ -385,6 +421,7 @@ try {
   // 지난번에 되돌리지 않고 닫은 삭제 항목의 용량을 비운다
   const stale = all.filter(c => c.deleted && !c.purged);
   if (stale.length) await db.purge(stale);
+  await receiveShared();
 } catch (err) {
   console.error(err);
   view.replaceChildren(h('section', { class: 'empty' },

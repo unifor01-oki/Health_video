@@ -12,9 +12,31 @@ self.addEventListener('activate', e => e.waitUntil(
 
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
+  if (e.request.method === 'POST' && url.href.startsWith(`${self.registration.scope}share`)) {
+    e.respondWith(receive(e.request, url));
+    return;
+  }
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   e.respondWith(answer(e.request, url));
 });
+
+// 갤러리의 "공유"로 받은 영상을 잠시 맡아 두고 앱을 연다
+async function receive(request, url) {
+  const next = new URL('./?shared=1', self.registration.scope);
+  const box = url.searchParams.get('box');
+  if (box) next.searchParams.set('box', box);
+  try {
+    const files = (await request.formData()).getAll('videos').filter(f => f instanceof File);
+    await caches.delete('Health_video-inbox');
+    const inbox = await caches.open('Health_video-inbox');
+    for (const [i, f] of files.entries()) {
+      await inbox.put(new URL(`inbox/${i}`, self.registration.scope).href, new Response(f, {
+        headers: { 'Content-Type': f.type || 'video/mp4', 'X-Name': encodeURIComponent(f.name), 'X-Modified': String(f.lastModified) },
+      }));
+    }
+  } catch (err) { console.error(err); }
+  return Response.redirect(next.href, 303);
+}
 
 async function answer(request, url) {
   const cache = await caches.open(CACHE);
