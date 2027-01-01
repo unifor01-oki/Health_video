@@ -95,7 +95,7 @@ const once = (el, ok, ms) => new Promise((resolve, reject) => {
 });
 
 // 길이와 대표 장면. 이 기기가 못 여는 형식이면 빈 값으로 돌려준다.
-export async function inspect(file) {
+export async function inspect(file, max = 960) {
   const out = { duration: 0, width: 0, height: 0, thumb: null };
   const url = URL.createObjectURL(file);
   const v = document.createElement('video');
@@ -120,7 +120,7 @@ export async function inspect(file) {
       v.currentTime = Math.min(1, out.duration * 0.2) || 0.01;
       await sought;
       if (v.readyState < 2) await once(v, 'loadeddata', 5000);
-      const scale = Math.min(1, 960 / Math.max(out.width, out.height));
+      const scale = Math.min(1, max / Math.max(out.width, out.height));
       const c = document.createElement('canvas');
       c.width = Math.round(out.width * scale);
       c.height = Math.round(out.height * scale);

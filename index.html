@@ -56,17 +56,19 @@
     <h2 id="add-heading">동영상 추가</h2>
     <button class="icon" type="button" id="add-close" aria-label="닫기"></button>
   </div>
-  <div class="by-date">
-    <b>갤럭시 갤러리에서 날짜별로 보고 넣기</b>
-    <ol>
-      <li>휴대폰의 갤러리 앱을 엽니다.</li>
-      <li>날짜 아래의 동영상을 길게 눌러 여러 개 고릅니다.</li>
-      <li>공유를 누르고 이 앱을 고릅니다. 크롬으로 설치한 앱만 나옵니다.</li>
-    </ol>
-  </div>
-  <button class="choice" type="button" id="from-gallery"><b>갤러리</b><span>크롬의 선택 화면이 열립니다(월별 표시). 휴대폰이 날짜를 알려 주지 않으면 날짜를 여쭤봅니다.</span></button>
+  <button class="choice" type="button" id="from-gallery"><b>갤러리</b><span id="gallery-help">날짜별로 보고 고릅니다. 그 날짜에 그대로 저장됩니다.</span></button>
   <button class="choice" type="button" id="from-camera"><b>카메라</b><span>지금 촬영해서 오늘 날짜로 넣습니다.</span></button>
-  <button class="choice" type="button" id="from-files"><b>내 파일 (카카오톡 날짜 그대로)</b><span>KakaoTalk 폴더에서 고르면 받은 날짜로 자동 정리됩니다.</span></button>
+  <button class="choice" type="button" id="from-files"><b>내 파일</b><span>파일 목록에서 직접 고릅니다.</span></button>
+</dialog>
+
+<dialog class="gallery" id="gallery" aria-labelledby="g-title">
+  <div class="g-top">
+    <h2 id="g-title">갤러리</h2>
+    <button class="icon" type="button" id="g-close" aria-label="닫기"></button>
+  </div>
+  <div class="g-folders" id="g-folders" hidden></div>
+  <div class="g-body" id="g-body"></div>
+  <div class="g-foot" hidden><button class="btn btn-primary" type="button" id="g-add" disabled></button></div>
 </dialog>
 
 <dialog class="sheet" id="when-dialog" aria-labelledby="when-heading">
@@ -111,7 +113,7 @@
     <p>이름과 영상이 따로 보관되는 새 창을 엽니다.</p>
     <form class="row" id="new-box">
       <input id="new-name" type="text" maxlength="40" required autocomplete="off" aria-label="새 영상함 이름" placeholder="예: 가족 여행">
-      <button class="btn btn-primary" type="submit">새 창 열기</button>
+      <button class="btn btn-primary" type="submit">새 영상함 만들기</button>
     </form>
     <ul class="boxes" id="box-list"></ul>
   </section>
@@ -120,7 +122,7 @@
     <p>이 기기의 앱에 넣은 영상, 제목, 글자를 모두 지웁니다.</p>
     <button class="btn" type="button" id="reset">모두 삭제</button>
   </section>
-  <p class="hint">버전 2027.01.01-9</p>
+  <p class="hint">버전 2027.01.01-10</p>
 </dialog>
 
 <dialog class="editor" id="editor" aria-label="영상에 글자 넣기">

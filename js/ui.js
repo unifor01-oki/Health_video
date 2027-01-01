@@ -33,6 +33,7 @@ const PATHS = {
   calendar: '<path d="M4.5 6.5h15v13h-15zM4.5 10.5h15M8.5 4v4M15.5 4v4"/>',
   menu: '<path d="M4.5 7h15M4.5 12h15M4.5 17h15"/>',
   text: '<path d="M5.5 8V5.5h13V8M12 5.5v13M9.5 18.5h5"/>',
+  check: '<path d="M6 12.5l4 4 8-9" stroke-width="2.4"/>',
   trash: '<path d="M5 7h14M9.5 7V4.5h5V7M7 7l.8 12.5h8.4L17 7"/>',
 };
 

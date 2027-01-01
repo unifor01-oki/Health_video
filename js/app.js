@@ -2,6 +2,7 @@ import * as db from './db.js';
 import { detectDate, fingerprint, inspect, isVideo, toDateKey } from './media.js';
 import { $, h, icon, isApple, isPhone, clock, size, weekday, longDate, timeOf, toast } from './ui.js';
 import { openPlayer } from './player.js';
+import { canBrowse, openGallery } from './gallery.js';
 import { editTexts } from './texts.js';
 import * as box from './box.js';
 import './menu.js';
@@ -69,7 +70,8 @@ function thumbUrl(clip) {
 
 /* ---------- 동영상 추가 ---------- */
 
-async function addFiles(list, camera = false) {
+// dates: 날짜별 갤러리가 이미 알아낸 날짜 (파일 → { date, source })
+async function addFiles(list, { camera = false, dates: given } = {}) {
   if (busy) return toast('지금 추가하는 영상이 끝난 뒤 다시 넣어 주세요');
   const all = [...list], files = all.filter(isVideo);
   if (!files.length) return toast('동영상 파일을 찾지 못했습니다');
@@ -77,16 +79,25 @@ async function addFiles(list, camera = false) {
   $('add').disabled = true;
   navigator.storage?.persist?.().catch(() => {});
 
-  const known = new Set(clips.map(c => c.fingerprint));
+  const known = new Map(clips.map(c => [c.fingerprint, c]));
   const dates = new Set();
-  let added = 0, duplicate = 0, failed = 0, full = false;
+  let added = 0, duplicate = 0, fixed = 0, failed = 0, full = false;
 
   for (const [i, file] of files.entries()) {
     toast(`${files.length}개 중 ${i + 1}번째 영상을 정리하고 있습니다`, { progress: i / files.length, hold: true });
     try {
       const print = await fingerprint(file);
-      if (known.has(print)) { duplicate++; continue; }
-      const [{ date, source }, info] = [await detectDate(file), await inspect(file)];
+      const told = given?.get(file), old = known.get(print);
+      if (old && told?.date && ['modified', 'video'].includes(old.dateSource) && old.date !== toDateKey(told.date)) {
+        // 전에 날짜를 잘못 알고 넣은 영상은 갤러리의 날짜로 바로잡는다
+        Object.assign(old, { name: file.name, takenAt: +told.date, dateSource: told.source, noTime: false });
+        await db.save({ clips: placeInto(toDateKey(told.date), [old]) });
+        dates.add(old.date);
+        fixed++;
+        continue;
+      }
+      if (old) { duplicate++; continue; }
+      const [{ date, source }, info] = [told?.date ? told : await detectDate(file), await inspect(file)];
       const clip = {
         id: newId(), name: file.name, size: file.size, type: file.type, fingerprint: print,
         takenAt: +date, dateSource: camera ? 'camera' : source, ...info,
@@ -96,7 +107,7 @@ async function addFiles(list, camera = false) {
       await db.addClip(clip, file);
       await db.save({ clips: changed });
       clips.push(clip);
-      known.add(print);
+      known.set(print, clip);
       dates.add(clip.date);
       added++;
     } catch (err) {
@@ -109,9 +120,10 @@ async function addFiles(list, camera = false) {
   busy = false;
   $('add').disabled = false;
   await refresh();
-  if (dates.size === 1 && added) go([...dates][0]); else if (added) go(null);
+  if (dates.size === 1) go([...dates][0]); else if (dates.size) go(null);
   const msg = [];
   if (added) msg.push(`${added}개를 ${dates.size}일로 정리했습니다`);
+  if (fixed) msg.push(`이미 있던 영상 ${fixed}개의 날짜를 바로잡았습니다`);
   if (duplicate) msg.push(`이미 있는 영상 ${duplicate}개는 넣지 않았습니다`);
   if (full) msg.push('저장 공간이 부족해 멈췄습니다. 공간을 비운 뒤 나머지를 다시 넣어 주세요');
   else if (failed) msg.push(`${failed}개는 읽지 못했습니다. 기기에 저장된 파일인지 확인해 주세요`);
@@ -461,12 +473,19 @@ function chooseVideos() {
   else pick(isApple ? 'video/*' : ACCEPT);
 }
 $('add').onclick = chooseVideos;
-$('from-gallery').onclick = () => pick('video/*');
+$('from-gallery').onclick = async () => {
+  if (!canBrowse) return pick('video/*');
+  $('add-dialog').close();
+  const have = new Set(clips.filter(c => !['modified', 'video'].includes(c.dateSource)).map(c => `${c.name}|${c.size}`));
+  const picked = await openGallery(x => have.has(x.key));
+  if (picked.length) addFiles(picked.map(x => x.file), { dates: new Map(picked.map(x => [x.file, x])) });
+};
+if (!canBrowse) $('gallery-help').textContent = '이 브라우저는 날짜별로 보여 주지 못합니다. 크롬 앱에서 열면 날짜별로 나옵니다.';
 $('from-camera').onclick = () => pick('video/*', true);
 $('from-files').onclick = () => pick('');
 $('add-close').append(icon('close'));
 $('add-close').onclick = () => $('add-dialog').close();
-$('picker').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addFiles(f, camera); };
+$('picker').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addFiles(f, { camera }); };
 
 let depth = 0;
 const hasFiles = e => e.dataTransfer?.types.includes('Files');

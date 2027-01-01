@@ -49,7 +49,7 @@ export function remove(key) {
 // 이 기기에 저장한 것을 모두 지우고 처음 상태로 다시 연다
 export async function startOver() {
   const found = (await indexedDB.databases?.())?.map(d => d.name) ?? Object.keys(read()).map(k => k ? `Health_video:${k}` : 'Health_video');
-  const mine = found.filter(n => n === 'haru-video' || n === 'Health_video' || n.startsWith('Health_video:'));
+  const mine = found.filter(n => n === 'haru-video' || n === 'Health_video' || n === 'Health_video-folders' || n.startsWith('Health_video:'));
   await Promise.all(mine.map(n => new Promise(done => {
     const req = indexedDB.deleteDatabase(n);
     req.onsuccess = req.onerror = done;

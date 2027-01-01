@@ -169,9 +169,40 @@ a.btn { display: inline-grid; place-items: center; }
 .sheet .when-list input { margin: 0; font-size: 16px; }
 .inapp { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 14px var(--edge); background: var(--raised); }
 .inapp p { flex: 1 1 240px; }
-.by-date { padding: 14px 0; border-top: 1px solid var(--line); }
-.by-date b { font-size: 17px; font-weight: 600; }
-.by-date ol { margin: 6px 0 0; padding-left: 22px; color: var(--muted); font-size: 15px; }
+/* 날짜별 갤러리 */
+.gallery { width: 100vw; max-width: 760px; height: 100dvh; max-height: none; margin: 0 auto; padding: 0; border: 0; background: var(--bg); color: var(--text); }
+.gallery[open] { display: flex; flex-direction: column; }
+.gallery::backdrop { background: rgb(43 22 27 / .45); }
+.g-top { display: flex; align-items: center; justify-content: space-between; padding: 12px 8px 8px 18px; }
+.g-top h2 { font: 700 23px/1.4 var(--serif); }
+.g-folders { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 0 18px 8px; font-size: 15px; }
+.g-folder { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.g-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--line); }
+.g-note { padding: 18px; color: var(--muted); }
+.g-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 6px 18px; }
+.g-head h3 { font-size: 17px; font-weight: 600; }
+.g-head .link { flex: none; }
+.g-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 2px; }
+.g-cell { position: relative; aspect-ratio: 1; padding: 0; overflow: hidden; background: var(--raised); }
+.g-cell:disabled { opacity: 1; }
+.g-cell:disabled img { opacity: .4; }
+.g-cell img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.g-cell i { position: absolute; top: 8px; left: 8px; display: grid; place-items: center; width: 26px; height: 26px; border: 2px solid #fff; border-radius: 50%; background: rgb(43 22 27 / .35); color: transparent; }
+.g-cell i svg { width: 18px; height: 18px; }
+.g-cell[aria-pressed="true"] { outline: 4px solid var(--accent); outline-offset: -4px; }
+.g-cell[aria-pressed="true"] img { transform: scale(.88); }
+.g-cell[aria-pressed="true"] i { background: var(--accent); color: #fff; }
+.g-cell:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.g-time { position: absolute; right: 6px; bottom: 6px; padding: 0 6px; border-radius: 3px; background: rgb(43 22 27 / .72); color: #fff; font-size: 13px; }
+.g-done { position: absolute; top: 6px; left: 6px; padding: 0 8px; border-radius: 3px; background: var(--surface); color: var(--accent); font-size: 13px; font-weight: 600; }
+.g-foot { padding: 12px 18px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--surface); }
+.g-foot .btn { width: 100%; }
+.g-guide { max-width: 520px; margin: 0 auto; padding: 32px 22px; }
+.g-guide h3 { font: 700 21px/1.45 var(--serif); }
+.g-guide p { margin-top: 10px; color: var(--muted); }
+.g-guide ol { margin: 20px 0 26px; padding-left: 22px; }
+.g-guide li { padding: 5px 0; }
+.g-guide .btn { width: 100%; }
 .choice { display: block; width: 100%; min-height: 72px; padding: 14px 0; border-top: 1px solid var(--line); text-align: left; }
 .choice b { display: block; font-size: 17px; font-weight: 600; color: var(--accent); }
 .choice span { display: block; color: var(--muted); font-size: 15px; line-height: 1.5; }
